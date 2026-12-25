@@ -1,90 +1,189 @@
-/* Week 1 in the six-step format: meet, shadow, swap, read aloud, make it yours, remember.
-   Lesson ids, flashcards and grammar notes stay in week1.js. Load this file after it.
-   scene: a dialogue using the day's phrases. swaps: [phrase to change, meaning, [[prompt, Spanish], ...]].
-   read: a short text made of words already taught (at least 90%, checked by tests/test_app.py); fresh = words shown first.
-   focus: 'in' = more reading today, 'out' = more speaking and writing. */
+/* Week 1: 14 short days at the First steps pace. Load after week1.js. Uses the same screens as first.js.
+   first: [Spanish, sounds like, meaning, tip], at most 5 a day. An empty list makes a review day.
+   lines: [speaker, Spanish, English], at most 6 lines (8 on a review day). The learner is B.
+   swaps: [phrase, meaning, [[prompt, Spanish], ...]]. note: optional grammar, shown closed.
+   read: { title, text: [[Spanish, English], ...] }. write: { intro, model }. extra: optional link for more time.
+   Every Spanish word must already be taught (tests/test_app.py checks this; names are exempt).
+   [[Spain||Latin America]] = variant text. {name}, {place} (Spanish) and {Place} (English) = the learner's own details. */
 (() => {
-const day = (id, x) => { const { scene, practice, ...flow } = x, l = COURSE.lessons.find(l => l.id === id); l.flow = flow; l.dialogue = scene; if (practice) l.practice = practice; };
+const LT = n => [`Language Transfer: Complete Spanish, tracks ${n}`, 'https://www.languagetransfer.org/complete-spanish'], DS = ['Dreaming Spanish: any Superbeginner video', 'https://www.dreaming.com/spanish'];
+const day = (n, title, can, x) => { const { scene, lines, write, ...rest } = x; COURSE.lessons.push({ id: `w1s${n}`, week: 1, day: n, title, can, teach: [], cards: [], drills: [], dialogue: { title: scene, lines }, ...(write ? { practice: { t: 'write', title: 'Write a little', ...write } } : {}), ...rest }); };
 
-day('w1d1', {
-  focus: 'in', setup: 'You meet your neighbour on the stairs. She offers you something, but she speaks fast.',
-  scene: { title: 'On the stairs', lines: [['B', 'Hola, buenos días.', 'Hi, good morning.'], ['A', 'Buenos días. ¿Qué tal?', 'Good morning. How’s it going?'], ['B', 'Muy bien, gracias. ¿Y tú?', 'Very well, thanks. And you?'], ['A', 'Bien, gracias. ¿Un café?', 'Fine, thanks. A coffee?'], ['B', 'Perdón, no entiendo. Más despacio, por favor.', 'Sorry, I don’t understand. More slowly, please.'], ['A', '¿Un… café?', 'A… coffee?'], ['B', '¡Ah, sí! Un café, por favor. Gracias.', 'Oh, yes! A coffee, please. Thank you.'], ['A', 'De nada.', 'You’re welcome.'], ['B', 'Hasta luego.', 'See you later.'], ['A', '¡Hasta luego!', 'See you later!']] },
-  swaps: [
-    ['Buenos días.', 'Good morning.', [['It’s 3 in the afternoon.', 'Buenas tardes.'], ['It’s 10 at night.', 'Buenas noches.']]],
-    ['Un café, por favor.', 'A coffee, please.', [['A tea, please.', 'Un té, por favor.'], ['Two coffees, please.', 'Dos cafés, por favor.']]],
-    ['Muy bien, gracias. ¿Y tú?', 'Very well, thanks. And you?', [['Fine, thanks. And you?', 'Bien, gracias. ¿Y tú?'], ['Not very well. And you?', 'No muy bien. ¿Y tú?']]],
-    ['Perdón, no entiendo.', 'Sorry, I don’t understand.', [['Yes, I understand.', 'Sí, entiendo.'], ['Sorry. More slowly, please.', 'Perdón. Más despacio, por favor.']]]
+day(1, 'I am, you are', 'Say who you are in a second way', {
+  first: [
+    ['Soy {name}', 'soy {nameSound}', 'I’m {name}', 'Shorter than “me llamo”, and just as common.'],
+    ['¿Eres Marta?', 'EH-res MAR-ta', 'Are you Marta?', 'Only your voice makes it a question.'],
+    ['¿Verdad?', 'behr-DAD', 'Right?', 'Add it to the end of a sentence to check something.'],
+    ['Muy bien', 'mwee BYEN', 'Very well', 'A warmer answer than “bien”.']
   ],
-  read: { title: 'Un té, por favor', fresh: [['Muchas gracias.', 'Thank you very much.']], text: [['Hola, buenas tardes.', 'Hi, good afternoon.'], ['Buenas tardes. ¿Qué tal?', 'Good afternoon. How’s it going?'], ['Bien, gracias. ¿Un té?', 'Fine, thanks. A tea?'], ['Perdón, no entiendo.', 'Sorry, I don’t understand.'], ['¿Un… té?', 'A… tea?'], ['¡Ah, un té! Sí, por favor.', 'Oh, a tea! Yes, please.'], ['Muchas gracias.', 'Thank you very much.'], ['De nada. ¡Hasta luego!', 'You’re welcome. See you later!']], ask: [['¿Qué tal?', 'Muy bien, gracias. ¿Y tú?'], ['¿Un té?', 'Sí, por favor.']] },
-  practice: { t: 'role', title: 'Your turn on the stairs', intro: 'Play each line and answer aloud as yourself. Then compare. Your answers can be different.', turns: [['Hola, buenos días.', 'Buenos días. ¿Qué tal?'], ['Muy bien, gracias. ¿Y tú?', 'Bien, gracias.'], ['¿Un café?', 'Sí, por favor. Gracias.'], ['De nada. ¡Hasta luego!', '¡Hasta luego!']], check: ['I answered without reading', 'I kept the h silent in *hola* and *hasta*', 'My vowels were short and steady'] }
+  scene: 'Are you…?', lines: [['A', 'Hola. Eres {name}, ¿verdad?', 'Hi. You’re {name}, right?'], ['B', 'Sí, soy {name}. ¿Y tú?', 'Yes, I’m {name}. And you?'], ['A', 'Soy Marta. ¿Qué tal?', 'I’m Marta. How’s it going?'], ['B', 'Muy bien, gracias.', 'Very well, thank you.']],
+  swaps: [['Soy {name}', 'I’m {name}', [['I’m Ana.', 'Soy Ana.'], ['I’m from Madrid.', 'Soy de Madrid.']]], ['¿Eres Marta?', 'Are you Marta?', [['Are you Carlos?', '¿Eres Carlos?'], ['Are you from Madrid?', '¿Eres de Madrid?'], ['You’re Ana, right?', 'Eres Ana, ¿verdad?']]]],
+  note: '*Soy* means “I am” and *eres* means “you are”. The word itself shows who you mean, so you don’t need a separate word for “I” or “you”.',
+  read: { title: 'Soy Ana', text: [['Buenos días. Soy Ana.', 'Good morning. I’m Ana.'], ['Soy de Madrid.', 'I’m from Madrid.'], ['¿Y tú? ¿Eres de Madrid?', 'And you? Are you from Madrid?'], ['Hablas español, ¿verdad?', 'You speak Spanish, right?']] },
+  extra: LT('1-2')
 });
 
-day('w1d2', {
-  focus: 'out', setup: 'At a party, you think you know someone.',
-  scene: { title: 'At a party', lines: [['B', 'Hola. Tú eres Marta, ¿verdad?', 'Hi. You’re Marta, right?'], ['A', 'Sí, soy yo. ¿Cómo te llamas?', 'Yes, that’s me. What’s your name?'], ['B', 'Me llamo Alex. Mucho gusto.', 'My name is Alex. Nice to meet you.'], ['A', 'Encantada, Alex.', 'Pleased to meet you, Alex.'], ['B', '¿Quién es ella?', 'Who is she?'], ['A', 'Ella es Ana. Es mi amiga.', 'She’s Ana. She’s my friend.'], ['B', '¿Y él? ¿Quién es?', 'And him? Who is he?'], ['A', 'Él es mi hermano. Se llama Carlos.', 'He’s my brother. His name is Carlos.']] },
-  swaps: [
-    ['Me llamo Alex.', 'My name is Alex.', [['My name is Ana.', 'Me llamo Ana.'], ['I’m Ana.', 'Soy Ana.'], ['Her name is Ana.', 'Se llama Ana.']]],
-    ['Ella es mi amiga.', 'She’s my friend.', [['He’s my friend.', 'Él es mi amigo.'], ['She’s my sister.', 'Ella es mi hermana.'], ['He’s my brother.', 'Él es mi hermano.']]],
-    ['¿Cómo te llamas?', 'What’s your name?', [['Ask an older stranger, politely.', '¿Cómo se llama usted?'], ['Ask who she is.', '¿Quién es ella?']]],
-    ['Tú eres Marta, ¿verdad?', 'You’re Marta, right?', [['You’re Carlos, right?', 'Tú eres Carlos, ¿verdad?'], ['She’s Ana, right?', 'Ella es Ana, ¿verdad?']]]
+day(2, 'Who’s that?', 'Say who someone is', {
+  first: [
+    ['¿Quién es?', 'kyen ES', 'Who is it?', 'It also means “who is he?” and “who is she?”.'],
+    ['Es Ana', 'es A-na', 'It’s Ana', 'It also means “she’s Ana”.'],
+    ['Es mi amiga', 'es mee a-MEE-ga', 'She’s my friend', 'For a woman or a girl.'],
+    ['Es mi amigo', 'es mee a-MEE-go', 'He’s my friend', 'For a man or a boy.']
   ],
-  read: { title: 'Mi amiga Ana', fresh: [], text: [['Hola. Me llamo Marta.', 'Hi. My name is Marta.'], ['Él es Carlos. Es mi hermano.', 'He’s Carlos. He’s my brother.'], ['Ella es Ana. Es mi amiga.', 'She’s Ana. She’s my friend.'], ['¿Y él? ¿Quién es?', 'And him? Who is he?'], ['Se llama Alex. Es mi amigo.', 'His name is Alex. He’s my friend.'], ['Y tú, ¿cómo te llamas?', 'And you, what’s your name?']], ask: [['¿Quién es Carlos?', 'Es el hermano de Marta.'], ['¿Cómo te llamas?', 'Me llamo Alex. Mucho gusto.']] }
+  scene: 'Looking at a photo', lines: [['A', '¿Quién es?', 'Who is it?'], ['B', 'Es Ana. Es mi amiga.', 'It’s Ana. She’s my friend.'], ['A', '¿Es de Madrid?', 'Is she from Madrid?'], ['B', 'Sí, es de Madrid.', 'Yes, she’s from Madrid.'], ['A', '¿Y Carlos? ¿Quién es?', 'And Carlos? Who is he?'], ['B', 'Es mi amigo.', 'He’s my friend.']],
+  swaps: [['Es Ana', 'It’s Ana', [['It’s Carlos.', 'Es Carlos.'], ['She’s from Madrid.', 'Es de Madrid.'], ['Is he from Madrid?', '¿Es de Madrid?']]], ['Es mi amiga', 'She’s my friend', [['He’s my friend.', 'Es mi amigo.'], ['She’s not my friend.', 'No es mi amiga.']]]],
+  note: '*Es* covers “he is”, “she is” and “it is”. Many words for people end in -o for a man and -a for a woman: *amigo*, *amiga*.',
+  write: { intro: 'Write two short lines about a friend: their name, and that they’re your friend.', model: 'Es Ana. Es mi amiga.' }
 });
 
-day('w1d3', {
-  focus: 'in', setup: 'You and a classmate are waiting for a bus. Someone starts a conversation.',
-  scene: { title: 'At the bus stop', lines: [['A', '¿[[Sois||Ustedes son]] de Madrid?', 'Are you two from Madrid?'], ['B', 'No, no soy de aquí. Somos estudiantes.', 'No, I’m not from here. We’re students.'], ['A', '¿De dónde eres?', 'Where are you from?'], ['B', 'Soy de Bangladés. ¿Y tú?', 'I’m from Bangladesh. And you?'], ['A', 'Soy española, de Madrid. ¿Y ellos?', 'I’m Spanish, from Madrid. And them?'], ['B', 'Ellos son de México.', 'They’re from Mexico.'], ['A', '¿Hablas inglés?', 'Do you speak English?'], ['B', 'Sí. Hablo inglés y bengalí.', 'Yes. I speak English and Bengali.'], ['A', '¡Y hablas español!', 'And you speak Spanish!'], ['B', 'Hablo un poco de español.', 'I speak a little Spanish.']] },
-  swaps: [
-    ['Soy de Bangladés.', 'I’m from Bangladesh.', [['I’m from Dhaka.', 'Soy de Daca.'], ['I’m not from Madrid.', 'No soy de Madrid.'], ['She’s from Mexico.', 'Ella es de México.'], ['We’re from here.', 'Somos de aquí.']]],
-    ['Hablo inglés.', 'I speak English.', [['I speak Bengali.', 'Hablo bengalí.'], ['I speak a little English.', 'Hablo un poco de inglés.'], ['She speaks English.', 'Ella habla inglés.'], ['Do you speak Spanish?', '¿Hablas español?']]],
-    ['Somos estudiantes.', 'We’re students.', [['They’re students.', 'Ellos son estudiantes.'], ['We’re not students.', 'No somos estudiantes.']]]
+day(3, 'Brothers and sisters', 'Introduce your family', {
+  first: [
+    ['Mi hermano', 'mee ehr-MA-no', 'My brother', 'The h is silent.'],
+    ['Mi hermana', 'mee ehr-MA-na', 'My sister', 'The same change as “amigo” and “amiga”.'],
+    ['Él', 'el', 'He', 'Use it to point someone out.'],
+    ['Ella', 'EH-ya', 'She', 'The double l sounds like y.'],
+    ['Se llama Carlos', 'seh YA-ma KAR-los', 'His name is Carlos', 'It works for “her name is” too.']
   ],
-  read: { title: 'Somos estudiantes', fresh: [['Somos amigos.', 'We’re friends.']], text: [['Hola, soy Ana. Soy española, de Madrid.', 'Hi, I’m Ana. I’m Spanish, from Madrid.'], ['Hablo español y un poco de inglés.', 'I speak Spanish and a little English.'], ['Ella es Marta. Es mi amiga.', 'She’s Marta. She’s my friend.'], ['Marta no es de aquí. Es de México.', 'Marta isn’t from here. She’s from Mexico.'], ['¿Y él? ¿Quién es?', 'And him? Who is he?'], ['Se llama Alex. Es de Bangladés.', 'His name is Alex. He’s from Bangladesh.'], ['Alex habla bengalí, inglés y un poco de español.', 'Alex speaks Bengali, English, and a little Spanish.'], ['Somos estudiantes y somos amigos.', 'We’re students and we’re friends.']], ask: [['¿De dónde es Marta?', 'Es de México.'], ['¿Quién es de Bangladés?', 'Alex.'], ['¿De dónde eres tú?', 'Soy de Bangladés, de Daca.']] }
+  scene: 'Meet my family', lines: [['A', '¿Quién es ella?', 'Who is she?'], ['B', 'Es mi hermana. Se llama Ana.', 'She’s my sister. Her name is Ana.'], ['A', '¿Y él?', 'And him?'], ['B', 'Él es mi hermano. Se llama Carlos.', 'He’s my brother. His name is Carlos.'], ['A', 'Hola, Carlos. ¡Mucho gusto!', 'Hi, Carlos. Nice to meet you!']],
+  swaps: [['Mi hermano', 'My brother', [['He’s my brother.', 'Es mi hermano.'], ['She’s my sister.', 'Es mi hermana.']]], ['Se llama Carlos', 'His name is Carlos', [['Her name is Marta.', 'Se llama Marta.'], ['What’s her name?', '¿Cómo se llama?']]]],
+  note: 'You already know three forms of one word: *me llamo* (my name is), *te llamas* (your name is), *se llama* (his or her name is).',
+  read: { title: 'Mi hermano', text: [['Hola. Me llamo Marta.', 'Hi. My name is Marta.'], ['Él es mi hermano. Se llama Carlos.', 'He’s my brother. His name is Carlos.'], ['Ella es Ana. Es mi amiga.', 'She’s Ana. She’s my friend.'], ['¿Y tú? ¿Cómo te llamas?', 'And you? What’s your name?']] },
+  extra: LT('3-4')
 });
 
-day('w1d4', {
-  focus: 'out', setup: 'A friend helps you empty your bag. Watch the glass of water.',
-  scene: { title: 'What’s in the bag?', lines: [['A', '¿Qué es esto?', 'What is this?'], ['B', 'Es un libro. Es de Ana.', 'It’s a book. It’s Ana’s.'], ['A', '¿Y esto?', 'And this?'], ['B', 'Es mi [[móvil||celular]].', 'It’s my phone.'], ['A', '¿Y las llaves?', 'And the keys?'], ['B', 'Son las llaves de la casa.', 'They’re the house keys.'], ['A', '¿La casa es grande?', 'Is the house big?'], ['B', 'Sí, es una casa grande. ¡Perdón, el agua!', 'Yes, it’s a big house. Sorry, the water!'], ['A', '¡El libro de Ana! ¿Es un problema?', 'Ana’s book! Is it a problem?'], ['B', 'Sí… es un problema.', 'Yes… it’s a problem.']] },
-  swaps: [
-    ['Es un libro.', 'It’s a book.', [['It’s a table.', 'Es una mesa.'], ['It’s a house.', 'Es una casa.'], ['It’s not a problem.', 'No es un problema.']]],
-    ['La casa es grande.', 'The house is big.', [['The table is big.', 'La mesa es grande.'], ['The book is big.', 'El libro es grande.'], ['The books are big.', 'Los libros son grandes.']]],
-    ['Las llaves de la casa', 'the house keys', [['Ana’s friends', 'los amigos de Ana'], ['Marta’s book', 'el libro de Marta'], ['my brother’s house', 'la casa de mi hermano']]],
-    ['Una mesa para dos, por favor.', 'A table for two, please.', [['A coffee for Ana, please.', 'Un café para Ana, por favor.'], ['The water, please.', 'El agua, por favor.']]]
+day(4, 'What do you speak?', 'Say which languages you speak', {
+  first: [
+    ['Hablo inglés', 'A-blo een-GLES', 'I speak English', 'Languages take no capital letter.'],
+    ['Hablo bengalí', 'A-blo ben-ga-LEE', 'I speak Bengali', 'Change the last word for any language.'],
+    ['Hablo un poco de español', 'A-blo oon PO-ko deh es-pan-YOL', 'I speak a little Spanish', 'You already know the pieces.'],
+    ['¿Hablas inglés?', 'A-blas een-GLES', 'Do you speak English?', 'Useful when you’re stuck.']
   ],
-  read: { title: 'Las llaves de Ana', fresh: [], text: [['Es la casa de Ana. Es una casa grande.', 'It’s Ana’s house. It’s a big house.'], ['Ana, ¿y las llaves?', 'Ana, what about the keys?'], ['¿Las llaves? ¡Es un problema!', 'The keys? That’s a problem!'], ['¿Qué es esto? Es un libro.', 'What’s this? It’s a book.'], ['¿Y esto? Es el [[móvil||celular]] de Ana.', 'And this? It’s Ana’s phone.'], ['¿Y esto? ¡Son las llaves de la casa!', 'And this? It’s the house keys!']], ask: [['¿La casa de Ana es grande?', 'Sí, es una casa grande.'], ['¿Qué es esto? (Show something near you.)', 'Es un libro.']] }
+  scene: 'Excuse me', lines: [['A', 'Perdón, ¿hablas inglés?', 'Excuse me, do you speak English?'], ['B', 'Sí, hablo inglés y bengalí.', 'Yes, I speak English and Bengali.'], ['A', '¿Y español?', 'And Spanish?'], ['B', 'Hablo un poco de español.', 'I speak a little Spanish.'], ['A', '¡Muy bien!', 'Very good!']],
+  swaps: [['Hablo inglés', 'I speak English', [['I speak Spanish.', 'Hablo español.'], ['I don’t speak Bengali.', 'No hablo bengalí.'], ['I speak a little English.', 'Hablo un poco de inglés.']]], ['¿Hablas inglés?', 'Do you speak English?', [['Do you speak Bengali?', '¿Hablas bengalí?'], ['You speak English, right?', 'Hablas inglés, ¿verdad?']]]],
+  note: 'To say “I don’t”, put *no* in front: *No hablo inglés.* Spanish has no extra word for “do”.',
+  write: { intro: 'Write one or two lines about the languages you speak.', model: 'Hablo inglés y bengalí. Hablo un poco de español.' }
 });
 
-day('w1d5', {
-  focus: 'in', setup: 'You’re buying tickets with your younger sister.',
-  scene: { title: 'At the ticket desk', lines: [['A', 'Buenas tardes. ¿Cuántos años tienes?', 'Good afternoon. How old are you?'], ['B', 'Tengo veinticinco años.', 'I’m twenty-five.'], ['A', '¿Y ella?', 'And her?'], ['B', 'Es mi hermana. Ella tiene quince años.', 'She’s my sister. She’s fifteen.'], ['A', '¿Tienes [[coche||carro]]?', 'Do you have a car?'], ['B', 'No, no tengo [[coche||carro]].', 'No, I don’t have a car.'], ['A', 'Son diez euros. ¿Cuál es tu número de teléfono?', 'That’s ten euros. What’s your phone number?'], ['B', 'Es el uno, cuatro, cinco, ocho, tres.', 'It’s one, four, five, eight, three.'], ['A', '¡Más despacio, por favor!', 'More slowly, please!']] },
-  swaps: [
-    ['uno, dos, tres', '1, 2, 3', [['4, 5, 6', 'cuatro, cinco, seis'], ['7, 8, 9, 10', 'siete, ocho, nueve, diez'], ['11, 12, 13, 14, 15', 'once, doce, trece, catorce, quince']]],
-    ['Tengo veinticinco años.', 'I’m twenty-five.', [['I’m twenty.', 'Tengo veinte años.'], ['She’s thirty.', 'Ella tiene treinta años.'], ['How old is Ana?', '¿Cuántos años tiene Ana?']]],
-    ['Tengo dos hermanos.', 'I have two brothers (or siblings).', [['I have one brother.', 'Tengo un hermano.'], ['I have one sister.', 'Tengo una hermana.'], ['I don’t have any siblings.', 'No tengo hermanos.'], ['Do you have a car?', '¿Tienes [[coche||carro]]?']]],
-    ['Son diez euros.', 'That’s ten euros.', [['That’s five euros.', 'Son cinco euros.'], ['That’s twelve euros.', 'Son doce euros.'], ['That’s twenty euros.', 'Son veinte euros.']]]
+day(5, 'From here, or not', 'Say you’re not from here, and where others are from', {
+  first: [
+    ['¿Eres de aquí?', 'EH-res deh a-KEE', 'Are you from here?', 'People often start a chat with this.'],
+    ['No soy de aquí', 'noh soy deh a-KEE', 'I’m not from here', 'Also handy when someone asks you for directions.'],
+    ['Es de México', 'es deh MEH-hee-ko', 'She’s from Mexico', 'It means “he’s from Mexico” too. The x sounds like h.'],
+    ['Habla español', 'A-bla es-pan-YOL', 'She speaks Spanish', 'Or “he speaks Spanish”.']
   ],
-  read: { title: 'Los hermanos de Ana', fresh: [['pero', 'but']], text: [['Me llamo Ana y tengo veinte años.', 'My name is Ana and I’m twenty.'], ['Tengo dos hermanos.', 'I have two brothers.'], ['Carlos tiene treinta años y habla inglés.', 'Carlos is thirty and speaks English.'], ['Él tiene una casa grande.', 'He has a big house.'], ['Mi hermano Alex tiene quince años.', 'My brother Alex is fifteen.'], ['No tiene [[coche||carro]], pero tiene un [[móvil||celular]].', 'He doesn’t have a car, but he has a phone.'], ['¿Y tú? ¿Tienes hermanos?', 'And you? Do you have brothers or sisters?']], ask: [['¿Cuántos años tiene Ana?', 'Tiene veinte años.'], ['¿Quién tiene una casa grande?', 'Carlos.'], ['¿Tienes hermanos?', 'Sí, tengo una hermana.']] }
+  scene: 'At the bus stop', lines: [['A', '¿Eres de aquí?', 'Are you from here?'], ['B', 'No, no soy de aquí. Soy de {place}.', 'No, I’m not from here. I’m from {Place}.'], ['A', '¿Y ella? ¿De dónde es?', 'And her? Where is she from?'], ['B', 'Es de México.', 'She’s from Mexico.'], ['A', '¿Habla inglés?', 'Does she speak English?'], ['B', 'Sí, habla inglés y español.', 'Yes, she speaks English and Spanish.']],
+  swaps: [['No soy de aquí', 'I’m not from here', [['I’m not from Mexico.', 'No soy de México.'], ['She’s not from here.', 'No es de aquí.']]], ['Habla español', 'She speaks Spanish', [['He speaks English.', 'Habla inglés.'], ['Does she speak Bengali?', '¿Habla bengalí?'], ['He doesn’t speak English.', 'No habla inglés.']]]],
+  note: 'The ending tells you who: *hablo* (I speak), *hablas* (you speak), *habla* (he or she speaks). Many Spanish verbs copy this pattern.',
+  read: { title: 'Marta y Carlos', text: [['Ella es Marta. Es de México.', 'She’s Marta. She’s from Mexico.'], ['Habla español y un poco de inglés.', 'She speaks Spanish and a little English.'], ['Él es Carlos. No es de México.', 'He’s Carlos. He’s not from Mexico.'], ['Es de aquí, de Madrid.', 'He’s from here, from Madrid.'], ['¿Y tú? ¿De dónde eres?', 'And you? Where are you from?']] },
+  extra: DS
 });
 
-day('w1d6', {
-  focus: 'out', setup: 'You’re signing up for a language exchange, and your friend Marta is with you.',
-  scene: { title: 'Signing up', lines: [['A', 'Hola. ¿Nombre y apellidos?', 'Hi. First name and surname?'], ['B', 'Alex Rahman.', 'Alex Rahman.'], ['A', 'Perdón, ¿cómo se escribe?', 'Sorry, how do you spell it?'], ['B', 'Con hache. Es un nombre interesante, ¿verdad?', 'With an h. It’s an interesting name, isn’t it?'], ['A', 'Sí. ¿A qué te dedicas?', 'Yes. What do you do?'], ['B', 'Soy estudiante y trabajo en una oficina.', 'I’m a student and I work in an office.'], ['A', '¿Y ella? ¿Quién es?', 'And her? Who is she?'], ['B', 'Es mi amiga Marta. Es una persona muy simpática.', 'She’s my friend Marta. She’s a very nice person.'], ['A', '¿Cuál es tu correo electrónico?', 'What’s your email address?'], ['B', '¿Mi correo? Un momento, por favor.', 'My email? One moment, please.']] },
-  swaps: [
-    ['Trabajo en una oficina.', 'I work in an office.', [['I don’t work in an office.', 'No trabajo en una oficina.'], ['I work in Madrid.', 'Trabajo en Madrid.'], ['Marta works in an office.', 'Marta trabaja en una oficina.']]],
-    ['Es un libro interesante.', 'It’s an interesting book.', [['It’s a big book.', 'Es un libro grande.'], ['She’s an interesting person.', 'Es una persona interesante.'], ['It’s a very interesting house.', 'Es una casa muy interesante.']]],
-    ['Mis amigos son altos.', 'My friends are tall.', [['My brother is tall.', 'Mi hermano es alto.'], ['My sister is tall.', 'Mi hermana es alta.'], ['My friends are nice.', 'Mis amigos son simpáticos.']]],
-    ['Es una casa blanca.', 'It’s a white house.', [['It’s a white book.', 'Es un libro blanco.'], ['It’s a white table.', 'Es una mesa blanca.']]]
+day(6, 'We and they', 'Talk about yourself and your friends together', {
+  first: [
+    ['Soy estudiante', 'soy es-too-DYAN-teh', 'I’m a student', 'No word for “a” with jobs and roles.'],
+    ['Somos estudiantes', 'SO-mos es-too-DYAN-tes', 'We’re students', 'Add s for more than one.'],
+    ['Somos amigos', 'SO-mos a-MEE-gos', 'We’re friends', 'Use it for a mixed group too.'],
+    ['Son de aquí', 'son deh a-KEE', 'They’re from here', '“Son” means “they are”.']
   ],
-  read: { title: 'Mi amiga Marta', fresh: [['su hermano', 'her brother (also: his brother)']], text: [['Marta es mi amiga. Es alta y muy simpática.', 'Marta is my friend. She’s tall and very nice.'], ['Trabaja en una oficina en Madrid.', 'She works in an office in Madrid.'], ['Es una oficina grande y blanca.', 'It’s a big white office.'], ['Su hermano es estudiante.', 'Her brother is a student.'], ['Tiene un libro muy interesante.', 'He has a very interesting book.'], ['Y tú, ¿a qué te dedicas?', 'And you, what do you do?']], ask: [['¿Cómo es Marta?', 'Es alta y muy simpática.'], ['¿A qué te dedicas?', 'Soy estudiante.']] }
+  scene: 'Your friends', lines: [['A', '¿Eres estudiante?', 'Are you a student?'], ['B', 'Sí, soy estudiante.', 'Yes, I’m a student.'], ['A', '¿Y Ana y Carlos? ¿Son estudiantes?', 'And Ana and Carlos? Are they students?'], ['B', 'Sí, somos estudiantes. Somos amigos.', 'Yes, we’re students. We’re friends.'], ['A', '¿Son de aquí?', 'Are they from here?'], ['B', 'Sí, son de Madrid.', 'Yes, they’re from Madrid.']],
+  swaps: [['Soy estudiante', 'I’m a student', [['She’s a student.', 'Es estudiante.'], ['I’m not a student.', 'No soy estudiante.']]], ['Somos amigos', 'We’re friends', [['They’re friends.', 'Son amigos.'], ['We’re from here.', 'Somos de aquí.'], ['They’re from Mexico.', 'Son de México.']]]],
+  note: 'You now have the full set: *soy*, *eres*, *es*, *somos*, *son*. [[In Spain, one more form is used to a group of friends: *sois*. You’ll meet it later.||*Son* is also used to speak to a group: “you all are”.]]',
+  write: { intro: 'Write two or three short lines about you and a friend.', model: 'Soy {name}. Ana es mi amiga. Somos estudiantes.' }
 });
 
-day('w1d7', {
-  focus: 'out', setup: 'You meet someone new. You can now follow the whole conversation.',
-  scene: { title: 'Everything together', lines: [['A', 'Hola, buenas tardes. Me llamo Marta. ¿Y tú?', 'Hi, good afternoon. My name is Marta. And you?'], ['B', 'Soy Alex. Mucho gusto.', 'I’m Alex. Nice to meet you.'], ['A', '¿De dónde eres, Alex?', 'Where are you from, Alex?'], ['B', 'Soy de Bangladés. Tengo veinticinco años.', 'I’m from Bangladesh. I’m twenty-five.'], ['A', '¿A qué te dedicas?', 'What do you do?'], ['B', 'Soy estudiante. ¿Y tú?', 'I’m a student. And you?'], ['A', 'Trabajo en una oficina. ¡Hablas muy bien español!', 'I work in an office. You speak Spanish very well!'], ['B', 'Gracias, hablo un poco. Más despacio, por favor.', 'Thanks, I speak a little. More slowly, please.']] },
-  swaps: [
-    ['Soy Alex.', 'I’m Alex. (Now talk about Marta.)', [['She’s Marta.', 'Es Marta.'], ['She’s from Mexico.', 'Es de México.'], ['She’s thirty.', 'Tiene treinta años.'], ['She speaks English.', 'Habla inglés.'], ['She works in an office.', 'Trabaja en una oficina.']]],
-    ['¿Y tú?', 'And you? (Now ask the full question.)', [['Ask someone’s name.', '¿Cómo te llamas?'], ['Ask where they’re from.', '¿De dónde eres?'], ['Ask how old they are.', '¿Cuántos años tienes?'], ['Ask what they do.', '¿A qué te dedicas?'], ['Ask if they speak English.', '¿Hablas inglés?']]]
+day(7, 'Halfway: put it together', 'Hold a longer first conversation, with nothing new to learn', {
+  first: [],
+  scene: 'A new classmate', lines: [['A', 'Hola. ¿Eres de aquí?', 'Hi. Are you from here?'], ['B', 'No, soy de {place}. ¿Y tú?', 'No, I’m from {Place}. And you?'], ['A', 'Soy de México. ¿Eres estudiante?', 'I’m from Mexico. Are you a student?'], ['B', 'Sí, soy estudiante.', 'Yes, I’m a student.'], ['A', '¿Quién es ella?', 'Who is she?'], ['B', 'Es mi amiga. Se llama Ana.', 'She’s my friend. Her name is Ana.']],
+  read: { title: 'Somos de México', text: [['Hola, me llamo Marta. Soy de México.', 'Hi, my name is Marta. I’m from Mexico.'], ['Soy estudiante. Hablo español y un poco de inglés.', 'I’m a student. I speak Spanish and a little English.'], ['Él es mi hermano. Se llama Carlos.', 'He’s my brother. His name is Carlos.'], ['Ana es mi amiga. No es de México: es de aquí.', 'Ana is my friend. She’s not from Mexico: she’s from here.']] },
+  write: { intro: 'Introduce yourself in three short lines: your name, where you’re from, and what you speak.', model: 'Me llamo {name}. Soy de {place}. Hablo inglés y un poco de español.' },
+  extra: DS
+});
+
+day(8, 'What’s this?', 'Ask what something is', {
+  first: [
+    ['¿Qué es esto?', 'keh es ES-to', 'What is this?', 'Point at anything and learn a new word.'],
+    ['Es un libro', 'es oon LEE-bro', 'It’s a book', '“Un” means “a”, as in “un café”.'],
+    ['Es una mesa', 'es OO-na MEH-sa', 'It’s a table', '“Una” also means “a”. Some words take un, others una.'],
+    ['Es mi [[móvil||celular]]', 'es mee [[MO-beel||seh-loo-LAR]]', 'It’s my phone', '[[In Latin America, people say “celular”.||In Spain, people say “móvil”.]]']
   ],
-  read: { title: 'Me llamo Marta', fresh: [['muchos amigos', 'a lot of friends'], ['Es muy simpático.', 'He’s very nice.']], text: [['Me llamo Marta y soy de México.', 'My name is Marta and I’m from Mexico.'], ['Tengo treinta años y trabajo en una oficina.', 'I’m thirty and I work in an office.'], ['Hablo español y un poco de inglés.', 'I speak Spanish and a little English.'], ['Mi hermano se llama Carlos. Es alto y muy simpático.', 'My brother’s name is Carlos. He’s tall and very nice.'], ['Tiene veinte años y es estudiante.', 'He’s twenty and he’s a student.'], ['Mi amigo Alex no es de México. Es de Bangladés.', 'My friend Alex isn’t from Mexico. He’s from Bangladesh.'], ['Habla bengalí, inglés y un poco de español.', 'He speaks Bengali, English, and a little Spanish.'], ['No tiene [[coche||carro]], pero tiene muchos amigos.', 'He doesn’t have a car, but he has a lot of friends.']], ask: [['¿A qué se dedica Marta?', 'Trabaja en una oficina.'], ['¿Quién es estudiante?', 'Carlos.'], ['¿Y tú? ¿Quién eres?', 'Me llamo Alex y soy de Bangladés.']], story: 'animales' }
+  scene: 'On the table', lines: [['A', '¿Qué es esto?', 'What is this?'], ['B', 'Es un libro de español.', 'It’s a Spanish book.'], ['A', '¿Y esto?', 'And this?'], ['B', 'Es mi [[móvil||celular]].', 'It’s my phone.']],
+  swaps: [['Es un libro', 'It’s a book', [['It’s a table.', 'Es una mesa.'], ['It’s a coffee.', 'Es un café.'], ['It’s not a book.', 'No es un libro.']]], ['Es mi [[móvil||celular]]', 'It’s my phone', [['It’s my book.', 'Es mi libro.'], ['It’s my table.', 'Es mi mesa.']]]],
+  note: 'Every Spanish word for a thing belongs to one of two groups. One takes *un*, the other *una*. Words ending in -o usually take *un*, and words ending in -a usually take *una*. Learn the pair together: *un libro*, *una mesa*.',
+  write: { intro: 'Look around you and write two or three things you can name.', model: 'Es un libro. Es una mesa. Es mi [[móvil||celular]].' }
+});
+
+day(9, 'The house and the keys', 'Talk about a particular thing, and whose it is', {
+  first: [
+    ['El libro', 'el LEE-bro', 'The book', '“Un” words take “el”.'],
+    ['La casa', 'la KA-sa', 'The house', '“Una” words take “la”.'],
+    ['Es grande', 'es GRAN-deh', 'It’s big', 'The word stays the same for el and la.'],
+    ['Las llaves', 'las YA-bes', 'The keys', 'For several things, “la” becomes “las”.']
+  ],
+  scene: 'Outside Ana’s house', lines: [['A', '¿Es la casa de Ana?', 'Is it Ana’s house?'], ['B', 'Sí, es la casa de Ana.', 'Yes, it’s Ana’s house.'], ['A', '¡Es grande! ¿Y las llaves?', 'It’s big! And the keys?'], ['B', '¿Las llaves? ¡No, no, no!', 'The keys? No, no, no!'], ['A', '¿Qué es esto?', 'What’s this?'], ['B', '¡Sí! ¡Las llaves! Gracias.', 'Yes! The keys! Thank you.']],
+  swaps: [['La casa es grande', 'The house is big', [['The table is big.', 'La mesa es grande.'], ['The book is big.', 'El libro es grande.'], ['Is the house big?', '¿La casa es grande?']]], ['La casa de Ana', 'Ana’s house', [['Ana’s book', 'el libro de Ana'], ['my brother’s house', 'la casa de mi hermano'], ['the house keys', 'las llaves de la casa']]]],
+  note: 'Spanish has no apostrophe s. “Ana’s house” is “the house of Ana”: *la casa de Ana*.',
+  read: { title: 'La casa de Marta', text: [['Es la casa de Marta. Es grande.', 'It’s Marta’s house. It’s big.'], ['¿Qué es esto? Es el libro de Ana.', 'What’s this? It’s Ana’s book.'], ['¿Y esto? Es el [[móvil||celular]] de Carlos.', 'And this? It’s Carlos’s phone.'], ['¿Y las llaves? Son las llaves de la casa.', 'And the keys? They’re the house keys.']] },
+  extra: LT('5-6')
+});
+
+day(10, 'A table for two', 'Order for more than one person', {
+  first: [
+    ['Uno, dos, tres', 'OO-no, dos, tres', '1, 2, 3', 'Count on your fingers as you say it.'],
+    ['Cuatro, cinco', 'KWA-tro, [[THEEN-ko||SEEN-ko]]', '4, 5', 'Now try 1 to 5 without stopping.'],
+    ['Dos cafés, por favor', 'dos ka-FES, por fa-BOR', 'Two coffees, please', 'Change the number to order more.'],
+    ['Una mesa para dos', 'OO-na MEH-sa PA-ra dos', 'A table for two', '“Para” means “for”.']
+  ],
+  scene: 'At the café', lines: [['A', 'Hola, buenas tardes.', 'Hi, good afternoon.'], ['B', 'Buenas tardes. Una mesa para dos, por favor.', 'Good afternoon. A table for two, please.'], ['A', 'Muy bien. ¿Dos cafés?', 'Very good. Two coffees?'], ['B', 'No. Un café y un té, por favor.', 'No. One coffee and one tea, please.']],
+  swaps: [['Dos cafés, por favor', 'Two coffees, please', [['Three coffees, please.', 'Tres cafés, por favor.'], ['Five coffees, please.', 'Cinco cafés, por favor.']]], ['Una mesa para dos', 'A table for two', [['a table for four', 'una mesa para cuatro'], ['a coffee for Ana', 'un café para Ana'], ['A table for three, please.', 'Una mesa para tres, por favor.']]]],
+  note: 'For more than one, add s: *un café*, *dos cafés*. “One” is *uno* when you count, but *un* or *una* before a thing.',
+  write: { intro: 'You’re in a café with friends. Ask for a table and order drinks.', model: 'Una mesa para tres, por favor. Dos cafés y un té.' }
+});
+
+day(11, 'How much is it?', 'Ask a price and understand the answer', {
+  first: [
+    ['Seis, siete, ocho', 'seys, SYEH-teh, O-cho', '6, 7, 8', 'Six and seven sound close, so go slowly.'],
+    ['Nueve, diez', 'NWEH-beh, [[dyeth||dyes]]', '9, 10', 'Now try 1 to 10.'],
+    ['¿Cuánto es?', 'KWAN-to es', 'How much is it?', 'Ask this when you’re ready to pay.'],
+    ['Son diez euros', 'son [[dyeth||dyes]] EH-oo-ros', 'That’s ten euros', '“Son” again, because there are several euros.']
+  ],
+  scene: 'Paying', lines: [['A', 'Buenos días.', 'Good morning.'], ['B', 'Buenos días. Dos cafés, por favor.', 'Good morning. Two coffees, please.'], ['A', 'Muy bien. Dos cafés.', 'Very good. Two coffees.'], ['B', '¿Cuánto es?', 'How much is it?'], ['A', 'Son cuatro euros.', 'That’s four euros.'], ['B', 'Gracias. ¡Hasta luego!', 'Thank you. See you later!']],
+  swaps: [['Son diez euros', 'That’s ten euros', [['That’s six euros.', 'Son seis euros.'], ['That’s eight euros.', 'Son ocho euros.'], ['That’s seven euros.', 'Son siete euros.']]], ['¿Cuánto es?', 'How much is it?', [['How much is a coffee?', '¿Cuánto es un café?'], ['How much is the book?', '¿Cuánto es el libro?']]]],
+  note: 'Prices use *son* because you’re counting euros: *Son dos euros.* For just one, it’s *Es un euro.*',
+  read: { title: 'Un café y un té', text: [['Un café: dos euros.', 'A coffee: two euros.'], ['Un té: tres euros.', 'A tea: three euros.'], ['Un libro: nueve euros.', 'A book: nine euros.'], ['¿Cuánto es un café y un té?', 'How much are a coffee and a tea?'], ['Son cinco euros.', 'That’s five euros.']] },
+  extra: DS
+});
+
+day(12, 'Do you have…?', 'Say what you have and don’t have', {
+  first: [
+    ['Tengo un hermano', 'TEN-go oon ehr-MA-no', 'I have a brother', '“Tengo” means “I have”.'],
+    ['Tengo una hermana', 'TEN-go OO-na ehr-MA-na', 'I have a sister', 'The words change together: una hermana.'],
+    ['¿Tienes hermanos?', 'TYEH-nes ehr-MA-nos', 'Do you have brothers or sisters?', '“Hermanos” covers both.'],
+    ['No tengo hermanos', 'noh TEN-go ehr-MA-nos', 'I don’t have brothers or sisters', 'Put “no” in front, as before.']
+  ],
+  scene: 'Family talk', lines: [['A', '¿Tienes hermanos?', 'Do you have brothers or sisters?'], ['B', 'Sí, tengo una hermana. ¿Y tú?', 'Yes, I have a sister. And you?'], ['A', 'Tengo dos hermanos.', 'I have two brothers.'], ['B', '¿Son estudiantes?', 'Are they students?'], ['A', 'Sí, son estudiantes.', 'Yes, they’re students.']],
+  swaps: [['Tengo un hermano', 'I have a brother', [['I have two brothers.', 'Tengo dos hermanos.'], ['I have a book.', 'Tengo un libro.'], ['I don’t have the keys.', 'No tengo las llaves.']]], ['¿Tienes hermanos?', 'Do you have brothers or sisters?', [['Do you have the keys?', '¿Tienes las llaves?'], ['Do you have a table for two?', '¿Tienes una mesa para dos?']]]],
+  note: 'You know this pattern from *hablo* and *hablas*: -o for “I”, -s for “you”. *Tengo* (I have), *tienes* (you have).',
+  write: { intro: 'Write one to three lines about your brothers and sisters, or about things you have.', model: 'Tengo un hermano. Mi hermano se llama Carlos.' }
+});
+
+day(13, 'What do you do?', 'Say what you do', {
+  first: [
+    ['¿A qué te dedicas?', 'a KEH teh deh-DEE-kas', 'What do you do for a living?', 'Learn it whole.'],
+    ['Trabajo en una oficina', 'tra-BA-ho en OO-na o-fee-[[THEE||SEE]]-na', 'I work in an office', 'The j is a strong h from the throat.'],
+    ['¿Trabajas aquí?', 'tra-BA-has a-KEE', 'Do you work here?', 'The -s for “you” again.']
+  ],
+  scene: 'In an office building', lines: [['A', 'Hola. ¿Trabajas aquí?', 'Hi. Do you work here?'], ['B', 'No, no trabajo aquí. Soy estudiante.', 'No, I don’t work here. I’m a student.'], ['A', 'Muy bien.', 'Very good.'], ['B', '¿Y tú? ¿A qué te dedicas?', 'And you? What do you do?'], ['A', 'Trabajo en una oficina, en Madrid.', 'I work in an office, in Madrid.']],
+  swaps: [['Trabajo en una oficina', 'I work in an office', [['I work in Madrid.', 'Trabajo en Madrid.'], ['I work here.', 'Trabajo aquí.'], ['I don’t work in an office.', 'No trabajo en una oficina.']]], ['¿Trabajas aquí?', 'Do you work here?', [['Do you work in an office?', '¿Trabajas en una oficina?'], ['You work in Madrid, right?', 'Trabajas en Madrid, ¿verdad?']]]],
+  note: '*Trabajo* and *trabajas* follow *hablo* and *hablas* exactly. When you learn one verb of this kind, you can say many more.',
+  read: { title: 'La oficina de Marta', text: [['Me llamo Marta. Trabajo en una oficina.', 'My name is Marta. I work in an office.'], ['La oficina es grande.', 'The office is big.'], ['Tengo dos amigos aquí: Ana y Carlos.', 'I have two friends here: Ana and Carlos.'], ['Ana es de México. Carlos es de Madrid.', 'Ana is from Mexico. Carlos is from Madrid.'], ['¿Y tú? ¿A qué te dedicas?', 'And you? What do you do?']] },
+  extra: LT('7-8')
+});
+
+day(14, 'The whole conversation', 'Meet someone and keep talking, with nothing new to learn', {
+  first: [],
+  scene: 'Coffee with Marta', lines: [['A', 'Hola. Me llamo Marta. ¿Y tú?', 'Hi. My name is Marta. And you?'], ['B', 'Me llamo {name}. Mucho gusto.', 'My name is {name}. Nice to meet you.'], ['A', '¿De dónde eres?', 'Where are you from?'], ['B', 'Soy de {place}. Hablo un poco de español.', 'I’m from {Place}. I speak a little Spanish.'], ['A', '¡Muy bien! ¿A qué te dedicas?', 'Very good! What do you do?'], ['B', 'Soy estudiante. ¿Y tú?', 'I’m a student. And you?'], ['A', 'Trabajo en una oficina. ¿Un café?', 'I work in an office. A coffee?'], ['B', 'Sí, por favor. ¡Gracias!', 'Yes, please. Thank you!']],
+  read: { title: 'Me llamo Marta', text: [['Me llamo Marta y soy de México.', 'My name is Marta and I’m from Mexico.'], ['Trabajo en una oficina, en Madrid.', 'I work in an office, in Madrid.'], ['Tengo un hermano. Se llama Carlos y es estudiante.', 'I have a brother. His name is Carlos and he’s a student.'], ['Tengo una casa. No es grande.', 'I have a house. It’s not big.'], ['Mi amiga Ana es de aquí. Habla inglés y español.', 'My friend Ana is from here. She speaks English and Spanish.'], ['¿Y tú? ¿Quién eres?', 'And you? Who are you?']] },
+  write: { intro: 'Write everything you can now say about yourself: name, place, languages, work or study, family.', model: 'Me llamo {name} y soy de {place}. Soy estudiante. Hablo inglés y un poco de español. Tengo un hermano.' },
+  extra: DS
 });
 })();

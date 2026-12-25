@@ -1,7 +1,7 @@
 /* First steps: seven short days before week 1, for someone who knows no Spanish. Load after week1.js and days1.js.
    first: [Spanish, sounds like, meaning, tip]. At most 5 new phrases a day.
    scene: at most 4 lines (6 on the review day), using only phrases already taught. The learner is B.
-   tests/test_app.py enforces these limits. [[Spain||Latin America]] = variant text. */
+   tests/test_app.py enforces these limits. [[Spain||Latin America]] = variant text. {name}, {place}, {Place} = the learner's own details. */
 (() => {
 const day = (n, title, can, first, scene, lines) => ({ id: `w0d${n}`, week: 0, day: n, title, can, first, teach: [], cards: [], drills: [], dialogue: { title: scene, lines } });
 
@@ -39,19 +39,19 @@ COURSE.lessons.unshift(
   ], 'A tea, please', [['A', 'Buenas tardes. ¿Un café?', 'Good afternoon. A coffee?'], ['B', 'No, un té, por favor. Gracias.', 'No, a tea, please. Thank you.'], ['A', 'De nada. ¡Hasta luego!', 'You’re welcome. See you later!'], ['B', '¡Hasta luego!', 'See you later!']]),
 
   day(5, 'Your name', 'Say your name and ask someone else’s', [
-    ['Me llamo Alex', 'meh YA-mo A-lex', 'My name is Alex', 'Swap in your own name.'],
-    ['¿Cómo te llamas?', 'KO-mo teh YA-mas', 'What’s your name?', 'The double l sounds like y in “yes”.'],
+    ['Me llamo {name}', 'meh YA-mo {nameSound}', 'My name is {name}', 'The double l sounds like y in “yes”.'],
+    ['¿Cómo te llamas?', 'KO-mo teh YA-mas', 'What’s your name?', 'The same “llam” as in “me llamo”.'],
     ['Mucho gusto', 'MOO-cho GOOS-to', 'Nice to meet you', 'Anyone can say it to anyone.']
-  ], 'Nice to meet you', [['A', 'Hola. Me llamo Ana. ¿Cómo te llamas?', 'Hi. My name is Ana. What’s your name?'], ['B', 'Me llamo Alex.', 'My name is Alex.'], ['A', 'Mucho gusto, Alex.', 'Nice to meet you, Alex.'], ['B', 'Mucho gusto.', 'Nice to meet you.']]),
+  ], 'Nice to meet you', [['A', 'Hola. Me llamo Ana. ¿Cómo te llamas?', 'Hi. My name is Ana. What’s your name?'], ['B', 'Me llamo {name}.', 'My name is {name}.'], ['A', 'Mucho gusto, {name}.', 'Nice to meet you, {name}.'], ['B', 'Mucho gusto.', 'Nice to meet you.']]),
 
   day(6, 'Where you’re from', 'Say where you’re from', [
     ['¿De dónde eres?', 'deh DON-deh EH-res', 'Where are you from?', 'Learn it whole, as if it were one word.'],
-    ['Soy de Bangladés', 'soy deh ban-gla-DES', 'I’m from Bangladesh', 'Change the last word to name any place.'],
+    ['Soy de {place}', 'soy deh {placeSound}', 'I’m from {Place}', 'Change the last word to name any place.'],
     ['¿Hablas español?', 'A-blas es-pan-YOL', 'Do you speak Spanish?', 'The ñ sounds like ny in “canyon”.'],
     ['Un poco', 'oon PO-ko', 'A little', 'Your honest answer from today on.']
-  ], 'Where are you from?', [['A', '¿De dónde eres?', 'Where are you from?'], ['B', 'Soy de Bangladés. ¿Y tú?', 'I’m from Bangladesh. And you?'], ['A', 'Soy de Madrid. ¿Hablas español?', 'I’m from Madrid. Do you speak Spanish?'], ['B', 'Sí, un poco.', 'Yes, a little.']]),
+  ], 'Where are you from?', [['A', '¿De dónde eres?', 'Where are you from?'], ['B', 'Soy de {place}. ¿Y tú?', 'I’m from {Place}. And you?'], ['A', 'Soy de Madrid. ¿Hablas español?', 'I’m from Madrid. Do you speak Spanish?'], ['B', 'Sí, un poco.', 'Yes, a little.']]),
 
   day(7, 'Your first conversation', 'Meet someone, with nothing new to learn', [],
-    'Meeting Marta', [['A', 'Hola. Me llamo Marta. ¿Cómo te llamas?', 'Hi. My name is Marta. What’s your name?'], ['B', 'Me llamo Alex. Mucho gusto.', 'My name is Alex. Nice to meet you.'], ['A', '¿De dónde eres?', 'Where are you from?'], ['B', 'Soy de Bangladés.', 'I’m from Bangladesh.'], ['A', '¿Un café?', 'A coffee?'], ['B', 'Sí, por favor. Gracias.', 'Yes, please. Thank you.']])
+    'Meeting Marta', [['A', 'Hola. Me llamo Marta. ¿Cómo te llamas?', 'Hi. My name is Marta. What’s your name?'], ['B', 'Me llamo {name}. Mucho gusto.', 'My name is {name}. Nice to meet you.'], ['A', '¿De dónde eres?', 'Where are you from?'], ['B', 'Soy de {place}.', 'I’m from {Place}.'], ['A', '¿Un café?', 'A coffee?'], ['B', 'Sí, por favor. Gracias.', 'Yes, please. Thank you.']])
 );
 })();

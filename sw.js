@@ -1,5 +1,5 @@
 /* Offline support. Change VERSION whenever any app file changes, so devices fetch the update. */
-const VERSION = 'spanish-a1-v5';
+const VERSION = 'spanish-a1-v6';
 const FILES = ['./', 'index.html', 'css/app.css', 'js/core.js', 'js/app.js', 'data/week1.js', 'data/days1.js', 'data/first.js', 'data/week2.js', 'data/week3.js', 'data/week4.js', 'data/week5.js', 'data/week6.js', 'data/readings.js', 'data/readings2.js', 'data/readings3.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())

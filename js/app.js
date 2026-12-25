@@ -34,7 +34,7 @@ const fmt = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', 
 /* ---- today ---- */
 function viewToday() {
   const l = current(), q = Core.queue(), m = S().settings.minutes, f = Core.finishDate(), t = x => Math.max(5, Math.round(m * x / 60));
-  const pace = `<p class="pace">At ${m} minutes a day, you’ll finish the 17-week course around <b>${fmt(f.date)}</b>. <a href="#/more">Change pace</a></p>`;
+  const pace = `<p class="pace">At ${m} minutes a day, you’ll finish the course around <b>${fmt(f.date)}</b>. <a href="#/more">Change pace</a></p>`;
   const warn = q.due.length + q.waiting > 60 ? `<p class="note">You have ${q.due.length + q.waiting} cards to review or learn. Work through some before starting more lessons, or they’ll pile up.</p>` : '';
   const store = Core.storageOk ? '' : '<p class="note">This browser is blocking storage, so progress won’t be kept. Leave private browsing or allow site data.</p>';
   if (!l) {
@@ -43,7 +43,6 @@ function viewToday() {
     return;
   }
   if (l.first) return todayFirst(l, store);
-  if (l.flow) return todayFlow(l, store, pace);
   const d = S().days[l.id] || {};
   const cardsDone = Core.lessonDone(l.id) && !q.all.length;
   const row = (href, name, sub, min, done) => `<li class="${done ? 'done' : ''}"><a href="${href}"><span class="tick" aria-hidden="true">${done ? '✓' : ''}</span><span><b>${name}</b><small>${sub}</small></span><span class="min">${done ? 'Done' : min + ' min'}</span></a></li>`;
@@ -51,6 +50,7 @@ function viewToday() {
   const les = row(`#/lesson/${l.id}`, 'Lesson and drills', l.title, t(15), d.lesson);
   const prev = COURSE.lessons[COURSE.lessons.indexOf(l) - 1], early = prev && S().days[prev.id] && S().days[prev.id].finished === today();
   app.innerHTML = `<header class="hero"><p>Week ${l.week}, day ${l.day}</p><h1>${l.title}</h1><p>${l.can}</p></header>${store}
+  <p class="note">Weeks 2 to 6 are still in the older, denser style. They’ll be rebuilt at week 1’s pace, so there’s no need to push through them now.</p>
   ${early ? '<p class="good">You’ve finished today’s work. This is the next day, ready if you want to keep going.</p>' : ''}${warn}
   <ol class="tasks">${q.due.length ? cards + les : les + cards}
   ${row(`#/listen/${l.id}`, 'Listening', l.dialogue.title + ', then audio or video', t(15), d.listen)}
@@ -64,141 +64,95 @@ function viewToday() {
   };
 }
 
-/* ---- six-step day: used by lessons that have a flow (see days1.js) ---- */
-const STEPS = [['meet', 'Meet', 'Hear today’s phrases in a scene'], ['shadow', 'Shadow', 'Say each line right after the voice'], ['swap', 'Swap', 'Change one part to say something new'], ['read', 'Read aloud', 'Read a short text you can understand'], ['yours', 'Make it yours', 'Say or write something true about you'], ['remember', 'Remember', 'Say the phrases from memory']];
-const ENERGY = { low: ['Low', 1, 10], medium: ['Medium', 3, 30], full: ['Full', 6, 60] };
-const stepMin = (l, k) => k === 'read' ? (l.flow.focus === 'in' ? 13 : 7) : k === 'yours' ? (l.flow.focus === 'in' ? 7 : 13) : 10;
-const scaled = x => Math.max(3, Math.round(S().settings.minutes * x / 60));
-function dayPlan(l) {
-  const d = S().days[l.id] || {}, done = d.steps || {}, level = d.energy && d.energy.day === today() && ENERGY[d.energy.level] ? d.energy.level : 'full';
-  const now = STEPS.filter(s => done[s[0]] === today()).length, left = STEPS.filter(s => !done[s[0]]);
-  return { done, level, next: left.slice(0, Math.max(0, ENERGY[level][1] - now)).map(s => s[0]) };
-}
-const stepRow = (l, s, done) => `<li class="${done ? 'done' : ''}"><a href="#/day/${l.id}/${s[0]}"><span class="tick" aria-hidden="true">${done ? '✓' : ''}</span><span><b>${s[1]}</b><small>${s[2]}</small></span><span class="min">${done ? 'Done' : scaled(stepMin(l, s[0])) + ' min'}</span></a></li>`;
-function todayFlow(l, store, pace) {
-  const p = dayPlan(l), q = Core.queue(), prev = COURSE.lessons[COURSE.lessons.indexOf(l) - 1], early = prev && S().days[prev.id] && S().days[prev.id].finished === today();
-  const show = STEPS.filter(s => p.done[s[0]] || p.next.includes(s[0]));
-  app.innerHTML = `<header class="hero"><p>Week ${l.week}, day ${l.day}</p><h1>${l.title}</h1><p>${l.can}</p></header>${store}
-  ${early ? '<p class="good">You’ve finished today’s work. This is the next day, ready if you want to keep going.</p>' : ''}
-  <fieldset class="energy"><legend>How much energy do you have today?</legend>${Object.entries(ENERGY).map(([k, e]) => `<label><input type="radio" name="energy" value="${k}" ${k === p.level ? 'checked' : ''}><span><b>${e[0]}</b><small>${scaled(e[2])} min</small></span></label>`).join('')}</fieldset>
-  ${p.next.length ? '' : '<p class="good">That counts as today’s practice. Stop here, or choose more energy to keep going. The remaining steps will wait for you.</p>'}
-  <ol class="tasks">${show.map(s => stepRow(l, s, p.done[s[0]])).join('')}${q.due.length ? `<li><a href="#/cards"><span class="tick" aria-hidden="true"></span><span><b>Earlier phrases</b><small>${q.due.length} to review</small></span><span class="min">${scaled(5)} min</span></a></li>` : ''}</ol>
-  ${p.next.length ? `<p><a class="btn big" href="#/day/${l.id}/${p.next[0]}">${Object.keys(p.done).length ? 'Continue' : 'Start'}</a></p>` : ''}
-  <p class="muted">${l.flow.focus === 'in' ? 'Today leans towards listening and reading.' : 'Today leans towards speaking and writing.'} It’s easier to keep going if you tie practice to something you already do, such as your morning tea.</p>
-  <p><button class="btn quiet" id="skip">Finish this day and move on</button></p>
-  <p>Know this already? <a href="#/check/${l.week}">Take the checkpoint</a> to skip the week.</p>${pace}`;
-  const rec = () => S().days[l.id] = S().days[l.id] || {};
-  $$('[name=energy]').forEach(r => r.onchange = () => { rec().energy = { day: today(), level: r.value }; Core.save(); route(); });
-  $('#skip').onclick = () => { if (!rec().lesson && !confirm('You haven’t practised this day’s phrases, so its flashcards will stay locked. Move on anyway?')) return; rec().finished = today(); Core.save(); route(); };
-}
-function stepDone(l, k) {
-  const d = S().days[l.id] = S().days[l.id] || {}; d.steps = d.steps || {}; d.steps[k] = today();
-  if (d.steps.meet && d.steps.shadow) d.lesson = d.lesson || today(); /* unlocks the flashcards */
-  const all = STEPS.every(s => d.steps[s[0]]); if (all) d.finished = d.finished || today();
-  S().log[today()] = (S().log[today()] || 0) + 1;
-  if (!Core.save()) toast('Your progress couldn’t be saved: this browser’s storage is full or blocked.', 8000);
-  const n = dayPlan(l).next[0]; go(n && !all ? `#/day/${l.id}/${n}` : '#/today');
-}
+/* ---- shared pieces ---- */
 const examples = list => `<ul class="ex">${list.map(e => `<li>${md('*' + e[0] + '*')}<span>${V(e[1])}</span></li>`).join('')}</ul>`;
-const notes = l => `<h2>Why it works</h2><p class="muted">Short grammar notes behind these phrases. Open one when you’re curious.</p>${l.teach.map(b => `<details class="week"><summary>${b.h}</summary>${b.p ? `<p>${md(b.p)}</p>` : ''}${b.table ? table(b.table) : ''}${b.ex ? examples(b.ex) : ''}${b.tip ? `<p class="tip">${md(b.tip)}</p>` : ''}</details>`).join('')}`;
 const recall = list => `<ul class="ex recall">${list.map(([q, es]) => `<li><span>${V(q)}</span><details data-hear="${esc(V(es))}"><summary>Say it, then check</summary>${md('*' + es + '*')}</details></li>`).join('')}</ul>`;
 const wireRecall = () => $$('[data-hear]').forEach(x => x.ontoggle = () => { if (x.open) speak(x.dataset.hear); });
 const talk = (lines, hide) => `<ol class="talk ${hide}">${lines.map((x, i) => `<li>${x.who ? `<b>${x.who}</b>` : ''}<div><button class="es" lang="es" data-line="${i}">${x.text}</button><span class="tr">${x.en}</span></div></li>`).join('')}</ol>`;
+const sceneLines = l => l.dialogue.lines.map(x => ({ who: x[0], text: V(x[1]), en: V(x[2]), pitch: x[0] === 'A' ? 1.1 : 0.85 }));
+const toggle = (k, on) => `<button class="btn quiet" id="${k}" aria-pressed="${on}">${on ? 'Hide' : 'Show'} ${k === 'es' ? 'Spanish' : 'English'}</button>`;
 function wireTalk(lines) {
   const box = $('.talk'), hi = i => $$('.talk li').forEach((li, k) => li.classList.toggle('now', k === i));
   for (const k of ['es', 'en']) if ($('#' + k)) $('#' + k).onclick = e => { const off = box.classList.toggle('hide-' + k); e.target.textContent = `${off ? 'Show' : 'Hide'} ${k === 'es' ? 'Spanish' : 'English'}`; e.target.setAttribute('aria-pressed', !off); };
   $$('[data-line]').forEach(b => b.onclick = () => speak(lines[+b.dataset.line]));
   return hi;
 }
-const sceneLines = l => l.dialogue.lines.map(x => ({ who: x[0], text: V(x[1]), en: V(x[2]), pitch: x[0] === 'A' ? 1.1 : 0.85 }));
-const toggle = (k, on) => `<button class="btn quiet" id="${k}" aria-pressed="${on}">${on ? 'Hide' : 'Show'} ${k === 'es' ? 'Spanish' : 'English'}</button>`;
-function viewDay(id, k) {
-  const l = lesson(id); if (!l) return go('#/lessons'); if (l.first) return viewFirst(l, k); if (!l.flow) return go(`#/lesson/${id}`);
-  const n = STEPS.findIndex(s => s[0] === k), f = l.flow, d = S().days[id] || {};
-  if (n < 0) {
-    app.innerHTML = `${back('#/lessons', 'Lessons')}<p class="muted">Week ${l.week}, day ${l.day}</p><h1>${l.title}</h1><p class="lead">${l.can}.</p><ol class="tasks">${STEPS.map(s => stepRow(l, s, (d.steps || {})[s[0]])).join('')}</ol>${notes(l)}`;
-    return;
-  }
-  const head = `${back('#/today', 'Today')}<progress max="6" value="${n}" aria-label="Progress"></progress><p class="muted">Step ${n + 1} of 6: ${STEPS[n][1]}</p>`, foot = '<p><button class="btn big" id="done">Done</button></p>';
-  const wirePlay = lines => { const hi = wireTalk(lines); $('#all').onclick = () => speak(lines, hi); $('#stop').onclick = () => { Core.stop(); hi(-1); }; };
-  if (k === 'meet') {
-    const lines = sceneLines(l);
-    app.innerHTML = `${head}<h1>${l.dialogue.title}</h1><p class="lead">${f.setup}</p><p>Listen twice. Follow the English the first time, then hide it.</p><p><button class="btn" id="all">Play the scene</button> <button class="btn quiet" id="stop">Stop</button> ${toggle('en', true)}</p>${talk(lines, '')}
-    ${l.cards.length ? `<h2>Today’s phrases</h2><p class="muted">Learn each one whole, as if it were a single word. Tap to hear it.</p>${examples(l.cards)}` : ''}${foot}`;
-    wirePlay(lines);
-  }
-  if (k === 'shadow') {
-    const lines = sceneLines(l); let turn = 0;
-    app.innerHTML = `${head}<h1>Say it like they do</h1><p>The voice says a line, then waits while you repeat it. Copy the rhythm and tone, not only the sounds.</p><p class="muted">Round 1: read along. Round 2: hide the Spanish. Round 3: record yourself and compare.</p>
-    <p><button class="btn" id="all">Start shadowing</button> <button class="btn quiet" id="stop">Stop</button></p><p>${toggle('es', true)} ${toggle('en', false)}</p><p id="cue" class="cue" aria-live="polite"></p>${talk(lines, 'hide-en')}${recorder()}${foot}`;
-    const hi = wireTalk(lines), cue = t => { const c = $('#cue'); if (c) c.textContent = t; }, halt = () => { turn++; Core.stop(); hi(-1); cue(''); };
-    $('#stop').onclick = halt;
-    $('#all').onclick = async () => {
-      halt(); const mine = turn;
-      for (let i = 0; i < lines.length; i++) {
-        hi(i); cue('Listen'); const ok = await speak(lines[i]); if (mine !== turn) return; if (!ok) return halt();
-        cue('Your turn'); await new Promise(r => setTimeout(r, 1200 + lines[i].text.length * 90)); if (mine !== turn) return;
-      }
-      halt(); cue('Good. Try again with the Spanish hidden.');
-    };
-    wireRecorder(); const off = cleanup; cleanup = () => { turn++; if (off) off(); };
-  }
-  if (k === 'swap') {
-    app.innerHTML = `${head}<h1>Change one part</h1><p>You know the phrase in blue. Use it to say each new idea aloud, then check. There’s no score.</p>${f.swaps.map(s => `<section><h2>${md('*' + s[0] + '*')}</h2><p class="muted">${s[1]}</p>${recall(s[2])}</section>`).join('')}${notes(l)}${foot}`;
-    wireRecall();
-  }
-  if (k === 'read') {
-    const lines = f.read.text.map(x => ({ text: V(x[0]), en: V(x[1]) }));
-    app.innerHTML = `${head}<h1 lang="es">${f.read.title}</h1>${f.read.fresh.length ? `<p>New here:</p>${examples(f.read.fresh)}` : '<p>You’ve met every phrase here, or one very close to it.</p>'}<p class="muted">1. Read it aloud on your own. 2. Play it and listen. 3. Read it aloud again and record it.</p>
-    <p><button class="btn" id="all">Listen</button> <button class="btn quiet" id="stop">Stop</button> ${toggle('en', false)}</p>${talk(lines, 'hide-en')}${recorder()}<h2>Answer aloud</h2>${recall(f.read.ask.map(x => [`<span lang="es">${x[0]}</span>`, x[1]]))}<p class="credit">This text was written with AI (Claude), using phrases from the course.</p>
-    ${f.story ? `<h2>Weekly extra: a story</h2><p>This one is by a human author. It has new words, so you’ll see them first.</p><a class="btn quiet" href="#/read/${f.story}">${READINGS[f.story].en}</a>` : ''}${foot}`;
-    wirePlay(lines); wireRecall(); wireRecorder();
-  }
-  if (k === 'yours') { app.innerHTML = `${head}${practiceBody(l)}${foot}`; wirePractice(l); }
-  if (k === 'remember') {
-    const own = l.cards.length ? l.cards : Core.shuffle(COURSE.lessons.filter(x => x.week === l.week).flatMap(x => x.cards)).slice(0, 12);
-    app.innerHTML = `${head}<h1>From memory</h1><p>Say each phrase in Spanish before you check. If one doesn’t come, say it three times and move on.</p>${recall(own.map(c => [c[1], c[0]]))}<p class="muted">These phrases come back as flashcards over the next days, just before you’d forget them.</p>${foot}`;
-    wireRecall();
-  }
-  $('#done').onclick = () => stepDone(l, k);
-}
 
-/* ---- first steps: short days for a complete beginner (see first.js) ---- */
-const FIRST = { warm: ['Warm up', 'Say phrases from earlier days', 3], learn: ['New phrases', 'One at a time: listen, then say it', 6], scene: ['A tiny conversation', 'Made only of phrases you know', 5], recall: ['From memory', 'Say each phrase, then check', 4] };
-const firstSteps = l => l.first.length ? (l.day > 1 ? ['warm'] : []).concat('learn', 'scene', 'recall') : ['scene', 'recall'];
+/* ---- short days: First steps and week 1 (see first.js and days1.js) ---- */
+const FIRST = { warm: ['Warm up', 'Phrases from earlier days', 3], learn: ['New phrases', 'One at a time: listen, then say it', 6], ear: ['By ear', 'Understand it without seeing it', 3], scene: ['A tiny conversation', 'Made only of phrases you know', 5], swap: ['Change it', 'Say something new with what you know', 4], read: ['Read aloud', 'A few lines, no new words', 4], write: ['Write a little', 'A line or two about you', 4], recall: ['From memory', 'Say each phrase, then check', 4] };
+const isReview = l => !l.first.length;
+function firstSteps(l) {
+  const warm = l.week ? true : l.day > 1 && !isReview(l);
+  return [warm && 'warm', !isReview(l) && 'learn', 'ear', 'scene', l.swaps && 'swap', l.read && 'read', l.practice && 'write', (!l.week || isReview(l)) && 'recall'].filter(Boolean);
+}
 const firstLeft = l => firstSteps(l).filter(k => !((S().days[l.id] || {}).steps || {})[k]);
+const weekLessons = l => COURSE.lessons.filter(x => x.week === l.week);
+const dayName = l => `${l.week ? 'Week ' + l.week : 'First steps'}, day ${l.day} of ${weekLessons(l).length}`;
+/* Today's phrases, or on a review day everything since the last review. */
+function dayPhrases(l) {
+  if (!isReview(l)) return l.first;
+  const out = []; for (let i = COURSE.lessons.indexOf(l) - 1; i >= 0 && COURSE.lessons[i].first.length; i--) out.unshift(...COURSE.lessons[i].first);
+  return out;
+}
 function firstList(l) {
   const left = firstLeft(l);
   return `<ol class="tasks">${firstSteps(l).map(k => { const done = !left.includes(k); return `<li class="${done ? 'done' : ''}"><a href="#/day/${l.id}/${k}"><span class="tick" aria-hidden="true">${done ? '✓' : ''}</span><span><b>${FIRST[k][0]}</b><small>${FIRST[k][1]}</small></span><span class="min">${done ? 'Done' : FIRST[k][2] + ' min'}</span></a></li>`; }).join('')}</ol>`;
 }
+/* The learner's name and place, used in the phrases. Stored only on this device. */
+const aboutForm = () => { const s = S().settings, f = (id, label, v, hint) => `<label for="${id}">${label}</label><input id="${id}" maxlength="30" autocomplete="off" spellcheck="false" value="${esc(v)}" placeholder="${hint}">`;
+  return `${f('me', 'Your name', s.name, 'Alex')}${f('from', 'Where you’re from', s.placeEn, 'Bangladesh')}${f('desde', 'The same place in Spanish, if it’s different', s.place, 'Bangladés')}<p><button class="btn" id="saveme">Save</button></p>`; };
+function wireAbout(then) {
+  $('#saveme').onclick = () => {
+    const s = S().settings; s.name = Core.plainName($('#me').value); s.placeEn = Core.plainName($('#from').value); s.place = Core.plainName($('#desde').value); s.asked = true;
+    if (Core.save()) then(); else toast('That couldn’t be saved: this browser’s storage is full or blocked.', 8000);
+  };
+}
 function todayFirst(l, store) {
-  const left = firstLeft(l), prev = COURSE.lessons[COURSE.lessons.indexOf(l) - 1], early = prev && S().days[prev.id] && S().days[prev.id].finished === today();
-  app.innerHTML = `<header class="hero"><p>First steps, day ${l.day} of 7</p><h1>${l.title}</h1><p>${l.can}</p></header>${store}
+  const steps = firstSteps(l), left = firstLeft(l), prev = COURSE.lessons[COURSE.lessons.indexOf(l) - 1], early = prev && S().days[prev.id] && S().days[prev.id].finished === today();
+  const mins = steps.reduce((n, k) => n + FIRST[k][2], 0), count = l.first.length;
+  app.innerHTML = `<header class="hero"><p>${dayName(l)}</p><h1>${l.title}</h1><p>${l.can}</p></header>${store}
   ${early ? '<p class="good">You’ve finished today’s work. Stop here, or carry on if you’d like more.</p>' : ''}
-  <p>${l.first.length ? `${l.first.length} phrases, about ${firstSteps(l).reduce((n, k) => n + FIRST[k][2], 0)} minutes.` : 'Nothing new today, about 10 minutes.'} No grammar and no writing: just listen and speak.</p>${firstList(l)}
-  <p><a class="btn big" href="#/day/${l.id}/${left[0]}">${left.length < firstSteps(l).length ? 'Continue' : 'Start'}</a></p>
-  <p><button class="btn quiet" id="skip">Skip this day</button> <button class="btn quiet" id="skipall">Skip to week 1</button></p>`;
+  <p>${count ? `${count} new phrases` : 'Nothing new today'}, about ${mins} minutes.</p>${firstList(l)}
+  <p><a class="btn big" href="#/day/${l.id}/${left[0]}">${left.length < steps.length ? 'Continue' : 'Start'}</a></p>
+  ${S().settings.asked ? '' : `<section class="about"><h2>Make the phrases yours</h2><p>The app can use your name and country instead of “Alex” and “Bangladesh”. They stay on this device and in any progress file you save.</p>${aboutForm()}<p><button class="btn quiet" id="later">Keep the examples</button></p></section>`}
+  ${l.extra ? `<p class="muted">More time today? <a href="${l.extra[1]}" target="_blank" rel="noopener">${l.extra[0]}</a> (needs internet)</p>` : ''}
+  <p><button class="btn quiet" id="skip">Skip this day</button> <button class="btn quiet" id="skipall">Skip to week ${l.week + 1}</button></p>`;
+  if (!S().settings.asked) { wireAbout(route); $('#later').onclick = () => { S().settings.asked = true; Core.save(); route(); }; }
   const skip = list => { list.forEach(x => { const d = S().days[x.id] = S().days[x.id] || {}; if (!d.finished) d.tested = today(); }); Core.save(); route(); };
   $('#skip').onclick = () => skip([l]);
-  $('#skipall').onclick = () => { if (confirm('Skip all of First steps and go to week 1?')) skip(COURSE.lessons.filter(x => x.first)); };
+  $('#skipall').onclick = () => { if (confirm(`Skip the rest of ${l.week ? 'week ' + l.week : 'First steps'} and go to week ${l.week + 1}?`)) skip(weekLessons(l)); };
 }
 function firstDone(l, k) {
   const d = S().days[l.id] = S().days[l.id] || {}; d.steps = d.steps || {}; d.steps[k] = today();
-  const next = firstLeft(l)[0]; if (!next) d.finished = d.finished || today();
+  const next = firstLeft(l)[0]; if (!next) { d.finished = d.finished || today(); delete d.tested; }
   S().log[today()] = (S().log[today()] || 0) + 1;
   if (!Core.save()) toast('Your progress couldn’t be saved: this browser’s storage is full or blocked.', 8000);
   go(next ? `#/day/${l.id}/${next}` : '#/today');
 }
+function viewDay(id, k) { const l = lesson(id); if (!l) return go('#/lessons'); if (!l.first) return go(`#/lesson/${id}`); viewFirst(l, k); }
 function viewFirst(l, k) {
   const steps = firstSteps(l), n = steps.indexOf(k), rate = Math.min(0.7, S().settings.rate);
-  if (n < 0) { app.innerHTML = `${back('#/lessons', 'Lessons')}<p class="muted">First steps, day ${l.day}</p><h1>${l.title}</h1><p class="lead">${l.can}.</p>${firstList(l)}`; return; }
+  if (n < 0) { app.innerHTML = `${back('#/lessons', 'Lessons')}<p class="muted">${dayName(l)}</p><h1>${l.title}</h1><p class="lead">${l.can}.</p>${firstList(l)}`; return; }
   const head = `${back('#/today', 'Today')}<progress max="${steps.length}" value="${n}" aria-label="Progress"></progress><p class="muted">Step ${n + 1} of ${steps.length}: ${FIRST[k][0]}</p>`, foot = '<p><button class="btn big" id="done">Done</button></p>';
   const wireDone = () => $('#done').onclick = () => firstDone(l, k);
-  if (k === 'learn') {
+  FIRST_VIEWS[k]({ l, head, foot, rate, wireDone });
+}
+const FIRST_VIEWS = {
+  warm({ l, head, foot, wireDone }) {
+    const list = Core.warm(l);
+    app.innerHTML = list.length ? `${head}<h1>Do you remember these?</h1><p>Say each one aloud, then tap to check. “Not yet” is fine: it brings the phrase back tomorrow.</p><ul class="ex recall">${list.map(p => `<li><span>${esc(p.en)}</span><details data-hear="${esc(p.es)}"><summary>Say it, then check</summary><span class="es" role="button" tabindex="0" lang="es" data-say="${esc(p.es)}">${esc(p.es)}</span><div class="mark"><button class="btn quiet" data-know="2" data-card="${esc(p.id)}">Got it</button><button class="btn quiet" data-know="0" data-card="${esc(p.id)}">Not yet</button></div></details></li>`).join('')}</ul>${foot}`
+      : `${head}<h1>Nothing to review</h1><p>No earlier phrases are due today.</p>${foot}`;
+    wireRecall(); wireDone();
+    $$('[data-know]').forEach(b => b.onclick = () => {
+      const id = b.dataset.card + ':p'; Core.grade(id, +b.dataset.know); const days = S().cards[id].due - today();
+      b.parentNode.innerHTML = `<small>${days > 1 ? `Good. Back in ${days} days.` : 'Back tomorrow.'}</small>`;
+    });
+  },
+  learn({ l, head, rate, wireDone }) {
     let i = 0;
     const show = () => {
       const p = l.first[i], es = V(p[0]), last = i === l.first.length - 1;
-      app.innerHTML = `${head}<p class="muted">Phrase ${i + 1} of ${l.first.length}</p><div class="card phrase"><h1 lang="es">${es}</h1><p class="sound">${V(p[1])}</p><p class="answer">${p[2]}</p><p class="muted">${V(p[3])}</p></div>
+      app.innerHTML = `${head}<p class="muted">Phrase ${i + 1} of ${l.first.length}</p><div class="card phrase"><h1 lang="es">${es}</h1><p class="sound">${V(p[1])}</p><p class="answer">${V(p[2])}</p><p class="muted">${V(p[3])}</p></div>
       <p><button class="btn" id="play">Hear it</button> <button class="btn quiet" id="slow">Slower</button></p><p>Say it aloud three times, copying the voice. The CAPITALS show the louder part.</p>
       <p>${i ? '<button class="btn quiet" id="prev">Previous</button> ' : ''}<button class="btn" id="${last ? 'done' : 'next'}">${last ? 'Done' : 'Next phrase'}</button></p>`;
       $('#play').onclick = () => speak({ text: es, rate }); $('#slow').onclick = () => speak({ text: es, rate: 0.5 });
@@ -207,12 +161,18 @@ function viewFirst(l, k) {
       if (Core.speechState() === 'ok') speak({ text: es, rate });
       scrollTo(0, 0);
     };
-    return show();
-  }
-  if (k === 'scene') {
+    show();
+  },
+  ear({ l, head, foot, rate, wireDone }) {
+    const older = COURSE.lessons.slice(0, COURSE.lessons.indexOf(l)).flatMap(x => x.first || []);
+    const list = isReview(l) ? Core.shuffle(dayPhrases(l)).slice(0, 8) : Core.shuffle(l.first.concat(Core.shuffle(older).slice(0, 3)));
+    app.innerHTML = `${head}<h1>What does it mean?</h1><p>Play a phrase and work out what it means before you check. Play it as often as you like.</p><ol class="ex ears">${list.map((p, i) => `<li><button class="btn quiet" data-ear="${i}">Play ${i + 1}</button><details><summary>Check</summary><b lang="es">${V(p[0])}</b><span>${V(p[2])}</span></details></li>`).join('')}</ol>${foot}`;
+    $$('[data-ear]').forEach(b => b.onclick = () => speak({ text: V(list[+b.dataset.ear][0]), rate })); wireDone();
+  },
+  scene({ l, head, foot, rate, wireDone }) {
     const lines = sceneLines(l).map(x => ({ ...x, rate })); let turn = 0;
-    app.innerHTML = `${head}<h1>${l.dialogue.title}</h1><p>You know every phrase here. You’re B.</p><p>1. Listen. 2. Repeat each line. 3. Say B’s lines yourself, before the voice does.</p>
-    <p><button class="btn" id="all">Listen</button> <button class="btn" id="repeat">Repeat</button> <button class="btn" id="role">Be B</button> <button class="btn quiet" id="stop">Stop</button></p><p>${toggle('es', true)} ${toggle('en', true)}</p><p id="cue" class="cue" aria-live="polite"></p>${talk(lines, '')}${foot}`;
+    app.innerHTML = `${head}<h1>${l.dialogue.title}</h1><p>You know every word here. You’re B.</p><p>1. Listen. 2. Repeat each line. 3. Say B’s lines yourself, before the voice does.</p>
+    <p><button class="btn" id="all">Listen</button> <button class="btn" id="repeat">Repeat</button> <button class="btn" id="role">Be B</button> <button class="btn quiet" id="stop">Stop</button></p><p>${toggle('es', true)} ${toggle('en', true)}</p><p id="cue" class="cue" aria-live="polite"></p>${talk(lines, '')}<p>Want to compare yourself with the voice? Record a line, then tap the same line to hear it.</p>${recorder()}${foot}`;
     const hi = wireTalk(lines), cue = t => { const c = $('#cue'); if (c) c.textContent = t; }, halt = () => { turn++; Core.stop(); hi(-1); cue(''); };
     const run = async mode => {
       halt(); const mine = turn;
@@ -227,14 +187,26 @@ function viewFirst(l, k) {
       halt(); cue(mode === 'all' ? 'Now try Repeat.' : mode === 'repeat' ? 'Good. Now try Be B.' : 'You just had a conversation in Spanish.');
     };
     for (const m of ['all', 'repeat', 'role']) $('#' + m).onclick = () => run(m);
-    $('#stop').onclick = halt; cleanup = () => { turn++; };
-    return wireDone();
+    $('#stop').onclick = halt; wireRecorder(); wireDone();
+    const rec = $('#rec'), record = rec && rec.onclick; if (rec) rec.onclick = () => { halt(); return record(); }; /* don't record over the voice */
+    const off = cleanup; cleanup = () => { turn++; if (off) off(); };
+  },
+  swap({ l, head, foot, wireDone }) {
+    app.innerHTML = `${head}<h1>Change one part</h1><p>Use the phrase in blue to say each new idea aloud, then check. You already know every word.</p>${l.swaps.map(s => `<section><h2>${md('*' + s[0] + '*')}</h2><p class="muted">${V(s[1])}</p>${recall(s[2])}</section>`).join('')}${l.note ? `<details><summary>Why it works (optional)</summary><p>${md(l.note)}</p></details>` : ''}${foot}`;
+    wireRecall(); wireDone();
+  },
+  read({ l, head, foot, rate, wireDone }) {
+    const lines = l.read.text.map(x => ({ text: V(x[0]), en: V(x[1]), rate }));
+    app.innerHTML = `${head}<h1 lang="es">${V(l.read.title)}</h1><p>Read it aloud on your own first. Then listen, and read it once more. There are no new words.</p>
+    <p><button class="btn" id="all">Listen</button> <button class="btn quiet" id="stop">Stop</button> ${toggle('en', false)}</p>${talk(lines, 'hide-en')}<p class="credit">This text was written with AI (Claude), using phrases from the course.</p>${foot}`;
+    const hi = wireTalk(lines); $('#all').onclick = () => speak(lines, hi); $('#stop').onclick = () => { Core.stop(); hi(-1); }; wireDone();
+  },
+  write({ l, head, foot, wireDone }) { app.innerHTML = `${head}${practiceBody(l)}${foot}`; wirePractice(l); wireDone(); },
+  recall({ l, head, foot, wireDone }) {
+    app.innerHTML = `${head}<h1>Say it in Spanish</h1><p>Say each one aloud, then tap to check. If one doesn’t come, listen and say it three times. That’s normal, and you will meet it again.</p>${recall(dayPhrases(l).map(p => [p[2], p[0]]))}${foot}`;
+    wireRecall(); wireDone();
   }
-  const before = COURSE.lessons.filter(x => x.first && x.day < l.day), yesterday = before.length ? before.at(-1).first : [];
-  const list = k === 'warm' ? yesterday.concat(Core.shuffle(before.slice(0, -1).flatMap(x => x.first)).slice(0, 8 - yesterday.length)) : l.first.length ? l.first : before.flatMap(x => x.first);
-  app.innerHTML = `${head}<h1>${k === 'warm' ? 'Do you remember these?' : 'Say it in Spanish'}</h1><p>Say each one aloud, then tap to check. If one doesn’t come, listen and say it three times. That’s normal, and you will meet it again.</p>${recall(list.map(p => [p[2], p[0]]))}${foot}`;
-  wireRecall(); wireDone();
-}
+};
 
 /* ---- lessons ---- */
 function viewLessons() {
@@ -242,11 +214,11 @@ function viewLessons() {
   app.innerHTML = '<h1>Lessons</h1>' + COURSE.weeks.map(w => `<details class="week" ${w.n === open ? 'open' : ''}><summary>${w.n ? `Week ${w.n}: ${w.title}` : w.title}</summary><p>${w.can}</p><ol class="tasks">${COURSE.lessons.filter(l => l.week === w.n).map(l => {
     const d = S().days[l.id] || {}, done = Core.isDone(l);
     return `<li class="${done ? 'done' : ''}"><a href="#/lesson/${l.id}"><span class="tick" aria-hidden="true">${done ? '✓' : ''}</span><span><b>Day ${l.day}: ${l.title}</b><small>${l.can}</small></span><span class="min">${d.tested ? 'Tested out' : Number.isFinite(d.score) ? d.score + '%' : ''}</span></a></li>`;
-  }).join('')}</ol>${w.n ? `<p><a class="btn quiet" href="${testHref(w.n)}">Week ${w.n} ${testName(w.n)}</a></p>` : ''}</details>`).join('') +
+  }).join('')}</ol>${COURSE.checks[w.n] || COURSE.mocks[w.n] ? `<p><a class="btn quiet" href="${testHref(w.n)}">Week ${w.n} ${testName(w.n)}</a></p>` : ''}</details>`).join('') +
   `<h2>The full plan</h2><div class="wide"><table><thead><tr><th>Weeks</th><th>Focus</th></tr></thead><tbody>${COURSE.plan.map(p => `<tr><td>${p[0]}</td><td>${p[1]}</td></tr>`).join('')}</tbody></table></div><p class="muted">This version contains First steps and week${COURSE.weeks.length > 1 ? `s 1-${COURSE.weeks.at(-1).n}` : ' 1'}.</p>`;
 }
 function viewLesson(id) {
-  const l = lesson(id); if (!l) return go('#/lessons'); if (l.flow || l.first) return viewDay(id);
+  const l = lesson(id); if (!l) return go('#/lessons'); if (l.first) return viewFirst(l);
   app.innerHTML = `${back('#/today', 'Today')}<p class="muted">Week ${l.week}, day ${l.day}</p><h1>${l.title}</h1><p class="lead">${l.can}. Tap any blue Spanish to hear it.</p>
   ${l.teach.map(b => `<section><h2>${b.h}</h2>${b.p ? `<p>${md(b.p)}</p>` : ''}${b.table ? table(b.table) : ''}${b.ex ? `<ul class="ex">${b.ex.map(e => `<li>${md('*' + e[0] + '*')}<span>${V(e[1])}</span></li>`).join('')}</ul>` : ''}${b.tip ? `<p class="tip">${md(b.tip)}</p>` : ''}</section>`).join('')}
   <a class="btn" href="#/drill/${id}">Start the drills</a>
@@ -391,7 +363,7 @@ function viewCards() {
     const c = list[0];
     if (!c) {
       const now = Core.queue(), tomorrow = Core.queue(today() + 1).all.length;
-      app.innerHTML = `<h1>${n ? 'Done for now' : 'No cards due'}</h1><p>${n ? `You answered ${n} card${n === 1 ? '' : 's'}. ` : ''}${Core.items().length ? `About ${tomorrow} will be ready tomorrow.` : 'Finish a lesson’s drills to unlock its flashcards.'}</p>${now.waiting ? `<p>${now.waiting} new cards are waiting. The daily limit stops reviews from piling up; you can change it in <a href="#/more">More</a>.</p>` : ''}<a class="btn" href="#/today">Back to today</a>`;
+      app.innerHTML = `<h1>${n ? 'Done for now' : 'No cards due'}</h1><p>${n ? `You answered ${n} card${n === 1 ? '' : 's'}. ` : ''}${Core.items().length ? `About ${tomorrow} will be ready tomorrow.` : 'Finish a day to unlock its flashcards.'}</p>${now.waiting ? `<p>${now.waiting} new cards are waiting. The daily limit stops reviews from piling up; you can change it in <a href="#/more">More</a>.</p>` : ''}<a class="btn" href="#/today">Back to today</a>`;
       keys = null; return;
     }
     const front = c.dir === 'r' ? c.es : c.en;
@@ -485,7 +457,7 @@ function practiceBody(l) {
   if (p.t === 'role') body = `<ol class="role">${p.turns.map((x, i) => `<li><button class="btn quiet" data-ask="${i}">Play line ${i + 1}</button><details><summary>See the line and an example answer</summary><p lang="es">${V(x[0])}</p><p>${md('*' + x[1] + '*')}</p></details></li>`).join('')}</ol>${recorder()}`;
   if (p.t === 'form') body = p.fields.map((f, i) => `<label for="f${i}" lang="es">${f}</label><input id="f${i}" data-f="${i}" autocomplete="off" spellcheck="false">`).join('') + `<p>${mdq(p.extra)}</p>`;
   if (p.t === 'write' || p.t === 'form') body += `<label for="w">Your text</label><textarea id="w" rows="5" lang="es" spellcheck="false" autocapitalize="sentences"></textarea>${accents}<details><summary>Show an example answer</summary><p lang="es" class="pre">${V(p.model)}</p></details>`;
-  return `<h1>${p.title}</h1><p>${mdq(p.intro)}</p>${body}${checks(p.check, 'c')}`;
+  return `<h1>${p.title}</h1><p>${mdq(p.intro)}</p>${body}${p.check ? checks(p.check, 'c') : ''}`;
 }
 function wirePractice(l) {
   const id = l.id, p = l.practice, saved = S().writing[id] || {}, val = k => typeof saved[k] === 'string' ? saved[k] : '';
@@ -507,6 +479,7 @@ function viewMore() {
   const s = S().settings, vs = Core.voices(), st = Core.speechState(), days = Object.keys(S().log).length;
   const known = Object.values(S().cards).filter(c => c.ivl >= 21).length;
   app.innerHTML = `<h1>Progress</h1><dl class="stats"><div><dt>Course days done</dt><dd>${Core.doneCount()} <small>of ${COURSE.totalDays}</small></dd></div><div><dt>Cards started</dt><dd>${Object.keys(S().cards).length}</dd></div><div><dt>Well learned</dt><dd>${known}</dd></div><div><dt>Days you practised</dt><dd>${days}</dd></div></dl><p class="muted">“Well learned” means the next review is three or more weeks away.</p>
+  <h2>About you</h2><p>The lessons use these in their examples.</p>${aboutForm()}
   <h2>Pace</h2><label for="minutes">Minutes a day</label><select id="minutes">${[30, 45, 60, 75, 90, 120, 150, 180].concat([30, 45, 60, 75, 90, 120, 150, 180].includes(s.minutes) ? [] : [s.minutes]).sort((a, b) => a - b).map(m => `<option ${m === s.minutes ? 'selected' : ''}>${m}</option>`).join('')}</select><p id="eta" class="muted"></p>
   <label for="newPerDay">New flashcards a day (up to)</label><input id="newPerDay" type="number" min="0" max="100" inputmode="numeric" value="${s.newPerDay}">
   <h2>Spanish and audio</h2><label for="variant">Which Spanish?</label><select id="variant"><option value="es">Spain</option><option value="la" ${s.variant === 'la' ? 'selected' : ''}>Latin America</option></select>
@@ -516,7 +489,8 @@ function viewMore() {
   ${st === 'none' ? '<p class="note">This browser has no Spanish voice yet.</p>' : ''}<details ${st === 'none' ? 'open' : ''}><summary>Add or improve a Spanish voice</summary><p><b>Windows:</b> open this app in Microsoft Edge while online, which usually offers Spanish voices with nothing to install. For offline use, go to Settings, Time &amp; language, Speech, Manage voices, Add voices, and choose Spanish.</p><p><b>Android:</b> search your phone’s Settings for “text-to-speech”. Open the settings of the speech engine, choose Install voice data, and download Spanish. Then reopen this app.</p></details>
   <h2>Move or back up your progress</h2><p>Progress lives only in this browser. Save a file here, then load it on your other device. Loading replaces that device’s progress; it doesn’t combine the two.</p><p><button class="btn" id="export">Save progress file</button> <button class="btn quiet" id="import">Load progress file</button><input type="file" id="file" accept=".json,application/json" hidden></p>
   <h2>Install</h2><p id="inst"></p><h2>About</h2><p>The lessons, dialogues, drills, and short daily texts were written with AI (Claude), so check with a teacher if something looks wrong. The texts under Read are by human authors, credited under each one.</p><p><button class="btn danger" id="reset">Erase all progress</button></p>`;
-  const eta = () => { const f = Core.finishDate(); $('#eta').textContent = `Expected finish: ${fmt(f.date)}, about ${Math.max(1, Math.round(f.days / 7))} weeks from now.`; }; eta();
+  const eta = () => { const f = Core.finishDate(); $('#eta').textContent = `Expected finish: ${fmt(f.date)}, about ${Math.max(1, Math.round(f.days / 7))} weeks from now. This will move later as more weeks get the gentler pace.`; }; eta();
+  wireAbout(() => toast('Saved.'));
   $('#minutes').onchange = e => { s.minutes = +e.target.value; Core.save(); eta(); };
   $('#newPerDay').onchange = e => { s.newPerDay = Math.min(100, Math.max(0, Math.round(+e.target.value) || 0)); e.target.value = s.newPerDay; Core.save(); };
   $('#variant').onchange = e => { s.variant = e.target.value; s.voice = ''; Core.save(); viewMore(); };

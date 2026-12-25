@@ -1,11 +1,13 @@
 /* Storage, scheduling, answer checking and speech. No page rendering here. */
 const Core = (() => {
   const KEY = 'spanish-a1';
-  const HOURS = 119;
-  const fresh = () => ({ v: 1, settings: { minutes: 60, variant: 'es', rate: 0.85, newPerDay: 18, voice: '' }, days: {}, cards: {}, custom: [], writing: {}, checks: {}, misses: {}, newLog: { day: 0, n: 0 }, log: {}, reads: {}, saved: 0 });
+  const HOURS = 112; /* weeks 2-17; First steps and week 1 are short days, counted one a day */
+  const fresh = () => ({ v: 1, settings: { minutes: 60, variant: 'es', rate: 0.85, newPerDay: 18, voice: '', name: '', place: '', placeEn: '', asked: false }, days: {}, cards: {}, custom: [], writing: {}, checks: {}, misses: {}, newLog: { day: 0, n: 0 }, log: {}, reads: {}, saved: 0 });
   let storageOk = true;
 
   const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  /* Names go into the page as HTML, so keep only letters, spaces and . ' - */
+  const plainName = s => String(s).replace(/[^\p{L}\p{M} .’'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 30);
   /* Accepts only known fields of the right type, so a damaged file can't break the app. */
   function clean(raw) {
     if (!isObj(raw) || raw.v !== 1 || !isObj(raw.cards) || !isObj(raw.days)) return null;
@@ -18,6 +20,8 @@ const Core = (() => {
     num('minutes', 15, 240); num('rate', 0.5, 1.2); num('newPerDay', 0, 100);
     if (r.variant === 'la') s.settings.variant = 'la';
     if (typeof r.voice === 'string') s.settings.voice = r.voice;
+    for (const k of ['name', 'place', 'placeEn']) if (typeof r[k] === 'string') s.settings[k] = plainName(r[k]);
+    s.settings.asked = r.asked === true;
     s.saved = Number.isFinite(raw.saved) ? raw.saved : 0;
     return s;
   }
@@ -36,7 +40,8 @@ const Core = (() => {
 
   /* Local calendar day as a number, so "tomorrow" starts at local midnight. */
   const today = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
-  const V = s => String(s).replace(/\[\[([\s\S]*?)\|\|([\s\S]*?)\]\]/g, (_, a, b) => S.settings.variant === 'la' ? b : a);
+  const own = () => { const { name, place, placeEn } = S.settings; return { name: name || 'Alex', nameSound: name || 'A-lex', place: place || placeEn || 'Bangladés', placeSound: place || placeEn || 'ban-gla-DES', Place: placeEn || place || 'Bangladesh' }; };
+  const V = s => String(s).replace(/\[\[([\s\S]*?)\|\|([\s\S]*?)\]\]/g, (_, a, b) => S.settings.variant === 'la' ? b : a).replace(/\{(name|place|Place|nameSound|placeSound)\}/g, (_, k) => own()[k]);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
   /* ---- spaced repetition ---- grade: 0 again, 1 hard, 2 good, 3 easy */
@@ -56,9 +61,20 @@ const Core = (() => {
     return c;
   }
   const lessonDone = id => !!(S.days[id] && (S.days[id].lesson || S.days[id].tested));
+  /* Phrases from First steps and the short days. Skipped days don't count: the learner already knew them. */
+  const practised = l => !!(S.days[l.id] && S.days[l.id].finished);
+  const phrases = l => l.first.map((p, i) => ({ id: `${l.id}.${i}`, es: V(p[0]), en: V(p[2]) }));
+  /* Warm-up: the last day's phrases, then those due for review, then any never reviewed. */
+  function warm(before, max = 10, day = today()) {
+    const done = COURSE.lessons.slice(0, COURSE.lessons.indexOf(before)).filter(l => l.first && l.first.length && practised(l)), card = p => S.cards[`${p.id}:p`];
+    const last = done.length ? phrases(done.at(-1)).filter(p => !card(p)) : [], older = done.slice(0, -1).flatMap(phrases).filter(p => !card(p));
+    const due = done.flatMap(phrases).filter(p => card(p) && card(p).due <= day).sort((a, b) => card(a).due - card(b).due);
+    return last.concat(due, older).slice(0, max);
+  }
   function items() {
     const out = [];
     for (const l of COURSE.lessons) if (lessonDone(l.id)) l.cards.forEach((c, i) => out.push({ id: `${l.id}.${i}`, es: V(c[0]), en: V(c[1]) }));
+    for (const l of COURSE.lessons) if (l.first && practised(l)) out.push(...phrases(l));
     return out.concat(S.custom);
   }
   function queue(day = today()) {
@@ -85,7 +101,8 @@ const Core = (() => {
   const isDone = l => !!(S.days[l.id] && (S.days[l.id].finished || S.days[l.id].tested));
   const doneCount = () => COURSE.lessons.filter(l => l.week && isDone(l)).length; /* First steps (week 0) comes on top of the course days */
   function finishDate(from = new Date()) {
-    const hours = HOURS * (1 - doneCount() / COURSE.totalDays), days = Math.ceil(hours * 60 / S.settings.minutes) + COURSE.lessons.filter(l => !l.week && !isDone(l)).length;
+    const long = COURSE.lessons.filter(l => !l.first && isDone(l)).length, short = COURSE.lessons.filter(l => l.first && !isDone(l)).length;
+    const days = Math.ceil(HOURS * (1 - long / HOURS) * 60 / S.settings.minutes) + short;
     const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + days);
     return { days, date: d };
   }
@@ -139,5 +156,5 @@ const Core = (() => {
       next(0);
     });
   }
-  return { get S() { return S; }, set S(x) { S = x; }, get storageOk() { return storageOk; }, fresh, clean, save, today, V, esc, schedule, queue, grade, items, lessonDone, isDone, doneCount, finishDate, norm, check, shuffle, voices, voice, speechState, say, stop };
+  return { get S() { return S; }, set S(x) { S = x; }, get storageOk() { return storageOk; }, fresh, clean, save, today, V, esc, schedule, queue, grade, items, lessonDone, isDone, doneCount, finishDate, norm, check, shuffle, warm, plainName, voices, voice, speechState, say, stop };
 })();
