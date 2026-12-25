@@ -11,6 +11,7 @@
     animales: {
       title: 'Mira a los animales', level: 1, en: 'Look at the animals',
       by: 'Jenny Katz. Spanish translation: Karina Vásquez', source: 'Storybooks Spanish / African Storybook', url: story('0002'), lic: NC,
+      pre: [['Mira', 'Look'], ['los animales', 'the animals'], ['dice', 'he, she or it says'], ['la vaca', 'the cow'], ['la cabra', 'the goat'], ['el caballo', 'the horse'], ['el cerdo', 'the pig'], ['la gallina', 'the hen'], ['el perro', 'the dog'], ['el granjero', 'the farmer']],
       text: ['Mira a los animales.', 'La vaca dice, “Muu.”', 'La cabra dice, “Be, be.”', 'El caballo dice, “Hin.”', 'El cerdo dice, “Oink-oink.”', 'La gallina dice, “Cló-cló.”', 'El perro dice, “Guau.”', 'El granjero dice, “¡Chsss!”'],
       gloss: { mira: 'look (at)', a: 'at, to', los: 'the (plural)', animales: 'animals', la: 'the (feminine)', el: 'the (masculine)', vaca: 'cow', dice: 'says', cabra: 'goat', caballo: 'horse', cerdo: 'pig', gallina: 'hen', perro: 'dog', granjero: 'farmer', muu: 'moo', be: 'baa', hin: 'neigh', 'oink-oink': 'oink oink', 'cló-cló': 'cluck cluck', guau: 'woof', chsss: 'shh!' },
       qs: [{ q: 'Who says “Guau”?', o: [['The dog', '*El perro* is the dog.'], ['The horse', 'The horse, *el caballo*, says “Hin”.'], ['The farmer', 'The farmer says “¡Chsss!”']] }, { q: 'What does the farmer want?', o: [['Quiet', '“¡Chsss!” is Spanish for “shh!”'], ['Food', 'Food isn’t mentioned.'], ['More animals', 'He is trying to quieten the ones he has.']] }]

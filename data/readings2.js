@@ -8,7 +8,7 @@
     url: 'https://www.gutenberg.org/ebooks/15353', lic: ['Public domain in the USA', 'https://www.gutenberg.org/ebooks/15353']
   };
   /* Small words shared by many texts. A reading's own glossary overrides these. */
-  const G = {
+  const G = window.GLOSS = {
     el: 'the (masculine)', la: 'the (feminine)', los: 'the (masculine plural)', las: 'the (feminine plural)', un: 'a, one', una: 'a, one', y: 'and', o: 'or', a: 'to, at', al: 'to the (a + el)', de: 'of, from', del: 'of the (de + el)', en: 'in, on', con: 'with', por: 'by, through, for', para: 'for, in order to', no: 'no, not', sí: 'yes', que: 'that, which, who', pero: 'but', porque: 'because', como: 'like, as', también: 'also', muy: 'very', más: 'more', mucho: 'a lot', muchos: 'many', muchas: 'many', es: 'is', son: 'are', está: 'is (place or state)', están: 'are (place or state)', hay: 'there is, there are', tiene: 'has', tienen: 'have', mi: 'my', mis: 'my (plural)', su: 'his, her, their, your', sus: 'his, her, their, your (plural)', se: 'himself, herself, themselves', este: 'this', estos: 'these', esa: 'that', él: 'he, it', ellos: 'they', yo: 'I', uno: 'one', dos: 'two', tres: 'three', cuatro: 'four', cinco: 'five', seis: 'six', siete: 'seven', ocho: 'eight', nueve: 'nine', diez: 'ten', doce: 'twelve', treinta: 'thirty', cuando: 'when', otros: 'other, others', otras: 'other', algunos: 'some', día: 'day', días: 'days', año: 'year'
   };
   const add = (id, r) => { READINGS[id] = { ...r, gloss: { ...G, ...r.gloss } }; };
