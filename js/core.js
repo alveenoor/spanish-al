@@ -2,7 +2,7 @@
 const Core = (() => {
   const KEY = 'spanish-a1';
   const DAY_MINUTES = 30; /* one short day, rounded up */
-  const fresh = () => ({ v: 1, settings: { minutes: 60, variant: 'es', rate: 0.85, newPerDay: 18, voice: '', name: '', place: '', placeEn: '', asked: false }, days: {}, cards: {}, custom: [], writing: {}, checks: {}, misses: {}, newLog: { day: 0, n: 0 }, log: {}, work: {}, reads: {}, saved: 0 });
+  const fresh = () => ({ v: 1, settings: { minutes: 60, variant: 'es', rate: 0.85, newPerDay: 18, voice: '', name: '', place: '', placeEn: '', asked: false, theme: 'auto' }, days: {}, cards: {}, custom: [], writing: {}, checks: {}, misses: {}, newLog: { day: 0, n: 0 }, log: {}, work: {}, reads: {}, saved: 0 });
   let storageOk = true;
 
   const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -20,6 +20,7 @@ const Core = (() => {
     const r = isObj(raw.settings) ? raw.settings : {}, num = (k, lo, hi) => { if (Number.isFinite(r[k])) s.settings[k] = Math.min(hi, Math.max(lo, r[k])); };
     num('minutes', 15, 240); num('rate', 0.5, 1.2); num('newPerDay', 0, 100);
     if (r.variant === 'la') s.settings.variant = 'la';
+    if (['light', 'dark'].includes(r.theme)) s.settings.theme = r.theme;
     if (typeof r.voice === 'string') s.settings.voice = r.voice;
     for (const k of ['name', 'place', 'placeEn']) if (typeof r[k] === 'string') s.settings[k] = plainName(r[k]);
     s.settings.asked = r.asked === true;
