@@ -55,6 +55,7 @@ input[type=range]{width:100%;min-height:36px;accent-color:var(--btn)}
 
 .card{border:2px solid var(--line);border-top:8px solid var(--yolk);border-radius:10px;padding:22px 18px;min-height:260px;text-align:center;margin-bottom:14px}
 .card hr{border:0;border-top:1px solid var(--line);margin:20px 0}.answer{font-size:21px}
+.phrase{min-height:0}.sound{font-size:19px;color:var(--mute);margin:0}
 .grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.grades button{min-height:60px;padding:6px 2px;border:2px solid var(--line);border-radius:8px;background:var(--soft)}.grades small{display:block;color:var(--mute)}
 .talk,.role{list-style:none;padding:0}.talk li{display:flex;gap:14px;padding:10px 8px;border-radius:8px}.talk .now,.text .now{background:var(--warn)}
 .tr{display:block;color:var(--mute)}.hide-es .es,.hide-en .tr{visibility:hidden}.role li{border-bottom:1px solid var(--line);padding:10px 0}

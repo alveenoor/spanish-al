@@ -83,9 +83,9 @@ const Core = (() => {
 
   /* ---- pace ---- */
   const isDone = l => !!(S.days[l.id] && (S.days[l.id].finished || S.days[l.id].tested));
-  const doneCount = () => COURSE.lessons.filter(isDone).length;
+  const doneCount = () => COURSE.lessons.filter(l => l.week && isDone(l)).length; /* First steps (week 0) comes on top of the course days */
   function finishDate(from = new Date()) {
-    const hours = HOURS * (1 - doneCount() / COURSE.totalDays), days = Math.ceil(hours * 60 / S.settings.minutes);
+    const hours = HOURS * (1 - doneCount() / COURSE.totalDays), days = Math.ceil(hours * 60 / S.settings.minutes) + COURSE.lessons.filter(l => !l.week && !isDone(l)).length;
     const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + days);
     return { days, date: d };
   }
