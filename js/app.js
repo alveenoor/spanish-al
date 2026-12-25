@@ -12,26 +12,18 @@ const plain = s => V(s).replace(/\*/g, '').replace(/<[^>]+>/g, '');
 /* Course markup to HTML. Only for the app's own content, never for user text. */
 const md = s => V(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, (_, t) => `<span role="button" tabindex="0" class="es" lang="es" data-say="${esc(t)}">${t}</span>`);
 const mdq = s => V(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i lang="es">$1</i>');
-const table = t => `<div class="wide"><table><thead><tr>${t[0].map(c => `<th>${md(c)}</th>`).join('')}</tr></thead><tbody>${t.slice(1).map(r => `<tr>${r.map(c => `<td>${md(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 async function speak(x, cb) {
   const ok = await say(x, cb);
   if (!ok) toast(Core.speechState() === 'none' ? 'No Spanish voice on this device. See <a href="#/more">More</a> for how to add one.' : 'The audio didn’t play. Check your connection or voice settings.', 6000);
   return ok;
 }
 const back = (href, label) => `<a class="back" href="${href}">← ${label}</a>`;
-const checks = (list, id) => `<fieldset class="self"><legend>Check yourself</legend>${list.map((c, i) => `<label><input type="checkbox" id="${id}-${i}"> <span>${mdq(c)}</span></label>`).join('')}</fieldset>`;
 const accents = '<div class="accents">' + 'á é í ó ú ü ñ ¿ ¡'.split(' ').map(c => `<button type="button" data-char="${c}" aria-label="Insert ${c}">${c}</button>`).join('') + '</div>';
-function mark(id, task) {
-  const d = S().days[id] = S().days[id] || {};
-  d[task] = d[task] || today(); record(`${id}/${task}`);
-  if (['lesson', 'listen', 'read', 'practice'].every(k => d[k])) d.finished = d.finished || today();
-  if (!Core.save()) toast('Your progress couldn’t be saved: this browser’s storage is full or blocked.', 8000);
-}
-const testHref = n => COURSE.mocks[n] ? `#/mock/${n}` : `#/check/${n}`, testName = n => COURSE.mocks[n] ? 'mock test' : 'checkpoint';
 const current = () => COURSE.lessons.find(l => l.first && !Core.isDone(l));
-/* Units above 100 are the older weeks 2-6 (see data/old.js). */
-const unitName = n => n > 100 ? `Older week ${n - 100}` : n ? `Unit ${n}` : 'First steps';
-const lastUnit = () => COURSE.weeks.filter(w => w.n < 100).at(-1).n;
+const unitName = n => n ? `Unit ${n}` : 'First steps';
+const lastUnit = () => COURSE.weeks.at(-1).n;
+/* The optional mock test that belongs to a unit, offered once its last day is reached. */
+const mockLink = n => COURSE.mocks[n] ? `<p class="tip"><b>Optional:</b> <a href="#/mock/${n}">${COURSE.mocks[n].title}</a>${S().checks['mock' + n] ? `. Your best score: ${S().checks['mock' + n].best} of 100` : ''}</p>` : '';
 const fmt = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 /* ---- today ---- */
@@ -39,8 +31,8 @@ function viewToday() {
   const l = current();
   const store = Core.storageOk ? '' : '<p class="note">This browser is blocking storage, so progress won’t be kept. Leave private browsing or allow site data.</p>';
   if (l) return todayFirst(l, store);
-  app.innerHTML = `<header class="hero"><p>Up to date</p><h1>${unitName(lastUnit())} is finished</h1><p>You’ve done every unit in this version. Keep your flashcards going until the next one.</p></header>${store}
-  <p><a class="btn" href="#/cards">Review cards (${Core.queue().all.length})</a></p><p>Want more practice? The older, denser weeks are at the bottom of <a href="#/lessons">Lessons</a>.</p>`;
+  app.innerHTML = `<header class="hero"><p>All ${COURSE.lessons.length} days</p><h1>The course is finished</h1><p>¡Enhorabuena! Keep your flashcards going, read the texts under Read, and talk to people as often as you can.</p></header>${store}
+  <p><a class="btn" href="#/cards">Review cards (${Core.queue().all.length})</a></p>${mockLink(lastUnit())}<p>You can repeat any day from <a href="#/lessons">Lessons</a>.</p>`;
 }
 
 /* ---- shared pieces ---- */
@@ -58,11 +50,11 @@ function wireTalk(lines) {
 }
 
 /* ---- short days: First steps and the units (see first.js and days1.js) ---- */
-const FIRST = { warm: ['Warm up', 'Phrases from earlier days', 3], learn: ['New phrases', 'One at a time: listen, then say it', 6], ear: ['By ear', 'Understand it without seeing it', 3], scene: ['A tiny conversation', 'Made only of phrases you know', 5], swap: ['Change it', 'Say something new with what you know', 4], read: ['Read aloud', 'A few lines, no new words', 4], write: ['Write a little', 'A line or two about you', 4], recall: ['From memory', 'Say each phrase, then check', 4] };
+const FIRST = { warm: ['Warm up', 'Phrases from earlier days', 3], learn: ['New phrases', 'One at a time: listen, then say it', 6], ear: ['By ear', 'Understand it without seeing it', 3], scene: ['A tiny conversation', 'Made only of phrases you know', 5], swap: ['Change it', 'Say something new with what you know', 4], read: ['Read aloud', 'A few lines, no new words', 4], write: ['Write a little', 'A few lines of your own', 4], story: ['A real story', 'By a human author, with its hard words first', 6], recall: ['From memory', 'Say each phrase, then check', 4] };
 const isReview = l => !l.first.length;
 function firstSteps(l) {
   const warm = l.week ? true : l.day > 1 && !isReview(l);
-  return [warm && 'warm', !isReview(l) && 'learn', 'ear', 'scene', l.swaps && 'swap', l.read && 'read', l.practice && 'write', (!l.week || isReview(l)) && 'recall'].filter(Boolean);
+  return [warm && 'warm', !isReview(l) && 'learn', 'ear', 'scene', l.swaps && 'swap', l.read && 'read', l.practice && 'write', l.story && 'story', (!l.week || isReview(l)) && 'recall'].filter(Boolean);
 }
 const firstLeft = l => firstSteps(l).filter(k => !((S().days[l.id] || {}).steps || {})[k]);
 const weekLessons = l => COURSE.lessons.filter(x => x.week === l.week);
@@ -96,7 +88,7 @@ function todayFirst(l, store) {
   <p><a class="btn big" href="#/day/${l.id}/${left[0]}">${left.length < steps.length ? 'Continue' : 'Start'}</a></p>
   ${S().settings.asked ? '' : `<section class="about"><h2>Make the phrases yours</h2><p>The app can use your name and country instead of “Alex” and “Bangladesh”. They stay on this device and in any progress file you save.</p>${aboutForm()}<p><button class="btn quiet" id="later">Keep the examples</button></p></section>`}
   ${l.extra ? `<p class="muted">More time today? <a href="${l.extra[1]}" target="_blank" rel="noopener">${l.extra[0]}</a> (needs internet)</p>` : ''}
-  <p><button class="btn quiet" id="skip">Skip this day</button> <button class="btn quiet" id="skipall">${rest}</button></p>`;
+  ${l.day === weekLessons(l).length ? mockLink(l.week) : l.day === 1 ? mockLink(l.week - 1) : ''}<p><button class="btn quiet" id="skip">Skip this day</button> <button class="btn quiet" id="skipall">${rest}</button></p>`;
   if (!S().settings.asked) { wireAbout(route); $('#later').onclick = () => { S().settings.asked = true; Core.save(); route(); }; }
   const skip = list => { list.forEach(x => { const d = S().days[x.id] = S().days[x.id] || {}; if (!d.finished) d.tested = today(); }); Core.save(); route(); };
   $('#skip').onclick = () => skip([l]);
@@ -109,7 +101,7 @@ function firstDone(l, k) {
   if (!Core.save()) toast('Your progress couldn’t be saved: this browser’s storage is full or blocked.', 8000);
   go(next ? `#/day/${l.id}/${next}` : '#/today');
 }
-function viewDay(id, k) { const l = lesson(id); if (!l) return go('#/lessons'); if (!l.first) return go(`#/lesson/${id}`); viewFirst(l, k); }
+function viewDay(id, k) { const l = lesson(id); if (!l) return go('#/lessons'); viewFirst(l, k); }
 function viewFirst(l, k) {
   const steps = firstSteps(l), n = steps.indexOf(k), rate = Math.min(0.7 + 0.03 * Math.max(0, l.week - 2), S().settings.rate); /* slow at first, a little faster from unit 3 */
   if (n < 0) { app.innerHTML = `${back('#/lessons', 'Lessons')}<p class="muted">${dayName(l)}</p><h1>${l.title}</h1><p class="lead">${l.can}.</p>${firstList(l)}`; return; }
@@ -151,7 +143,7 @@ const FIRST_VIEWS = {
   },
   scene({ l, head, foot, rate, wireDone }) {
     const lines = sceneLines(l).map(x => ({ ...x, rate })); let turn = 0;
-    app.innerHTML = `${head}<h1>${l.dialogue.title}</h1><p>You know every word here. You’re B.</p><p>1. Listen. 2. Repeat each line. 3. Say B’s lines yourself, before the voice does.</p>
+    app.innerHTML = `${head}<h1>${l.dialogue.title}</h1><p>${l.week > 3 ? 'You’ve met every word here, though some may have a new ending.' : 'You know every word here.'} You’re B.</p><p>1. Listen. 2. Repeat each line. 3. Say B’s lines yourself, before the voice does.</p>
     <p><button class="btn" id="all">Listen</button> <button class="btn" id="repeat">Repeat</button> <button class="btn" id="role">Be B</button> <button class="btn quiet" id="stop">Stop</button></p><p>${toggle('es', true)} ${toggle('en', true)}</p><p id="cue" class="cue" aria-live="polite"></p>${talk(lines, '')}<p>Want to compare yourself with the voice? Record a line, then tap the same line to hear it.</p>${recorder()}${foot}`;
     const hi = wireTalk(lines), cue = t => { const c = $('#cue'); if (c) c.textContent = t; }, halt = () => { turn++; Core.stop(); hi(-1); cue(''); };
     const run = async mode => {
@@ -172,16 +164,23 @@ const FIRST_VIEWS = {
     const off = cleanup; cleanup = () => { turn++; if (off) off(); };
   },
   swap({ l, head, foot, wireDone }) {
-    app.innerHTML = `${head}<h1>Change one part</h1><p>Use the phrase in blue to say each new idea aloud, then check. You already know every word.</p>${l.swaps.map(s => `<section><h2>${md('*' + s[0] + '*')}</h2><p class="muted">${V(s[1])}</p>${recall(s[2])}</section>`).join('')}${l.note ? `<details><summary>Why it works (optional)</summary><p>${md(l.note)}</p></details>` : ''}${foot}`;
+    app.innerHTML = `${head}<h1>Change one part</h1><p>Use the phrase in blue to say each new idea aloud, then check. ${l.week > 3 ? 'You’ve met every word, though some may need a new ending.' : 'You already know every word.'}</p>${l.swaps.map(s => `<section><h2>${md('*' + s[0] + '*')}</h2><p class="muted">${V(s[1])}</p>${recall(s[2])}</section>`).join('')}${l.note ? `<details><summary>Why it works (optional)</summary><p>${md(l.note)}</p></details>` : ''}${foot}`;
     wireRecall(); wireDone();
   },
   read({ l, head, foot, rate, wireDone }) {
     const lines = l.read.text.map(x => ({ text: V(x[0]), en: V(x[1]), rate }));
-    app.innerHTML = `${head}<h1 lang="es">${V(l.read.title)}</h1><p>Read it aloud on your own first. Then listen, and read it once more. There are no new words.</p>
+    app.innerHTML = `${head}<h1 lang="es">${V(l.read.title)}</h1><p>Read it aloud on your own first. Then listen, and read it once more. ${l.week > 3 ? 'You’ve met every word before, some with another ending.' : 'There are no new words.'}</p>
     <p><button class="btn" id="all">Listen</button> <button class="btn quiet" id="stop">Stop</button> ${toggle('en', false)}</p>${talk(lines, 'hide-en')}<p class="credit">This text was written with AI (Claude), using phrases from the course.</p>${foot}`;
     const hi = wireTalk(lines); $('#all').onclick = () => speak(lines, hi); $('#stop').onclick = () => { Core.stop(); hi(-1); }; wireDone();
   },
   write({ l, head, foot, wireDone }) { app.innerHTML = `${head}${practiceBody(l)}${foot}`; wirePractice(l); wireDone(); },
+  story({ l, head, foot, wireDone }) {
+    const r = READINGS[l.story.id];
+    app.innerHTML = `${head}<h1 lang="es">${r.title}</h1><p class="lead">${r.en}</p><h2>Learn these first</h2><p class="muted">Tap to hear each one, then say it aloud.</p>${examples(l.story.pre)}
+    <h2>The story</h2><p>Read for the general meaning. You don’t need every word, and you can tap any word to see what it means.</p>${r.note ? `<p class="tip">${md(r.note)}</p>` : ''}${storyText(r)}
+    <p>Two optional questions about it are under <a href="#/read/${l.story.id}">Read</a>.</p>${credit(r)}${foot}`;
+    wireStory(l.story.id); $('#done').onclick = () => { S().reads[l.story.id] = S().reads[l.story.id] || today(); firstDone(l, 'story'); };
+  },
   recall({ l, head, foot, wireDone }) {
     app.innerHTML = `${head}<h1>Say it in Spanish</h1><p>Say each one aloud, then tap to check. If one doesn’t come, listen and say it three times. That’s normal, and you will meet it again.</p>${recall(dayPhrases(l).map(p => [p[2], p[0]]))}${foot}`;
     wireRecall(); wireDone();
@@ -190,52 +189,23 @@ const FIRST_VIEWS = {
 
 /* ---- lessons ---- */
 function viewLessons() {
-  const open = (current() || {}).week, old = COURSE.weeks.filter(w => w.n > 100);
-  const list = ws => ws.map(w => `<details class="week" ${w.n === open ? 'open' : ''}><summary>${w.n ? `${unitName(w.n)}: ${w.title}` : w.title}</summary><p>${w.can}</p><ol class="tasks">${COURSE.lessons.filter(l => l.week === w.n).map(l => {
+  const open = (current() || {}).week;
+  app.innerHTML = `<h1>Lessons</h1><p>First steps, then ${lastUnit()} units of 14 short days. You can open any day.</p>` + COURSE.weeks.map(w => `<details class="week" ${w.n === open ? 'open' : ''}><summary>${w.n ? `${unitName(w.n)}: ${w.title}` : w.title}</summary><p>${w.can}</p><ol class="tasks">${COURSE.lessons.filter(l => l.week === w.n).map(l => {
     const d = S().days[l.id] || {}, done = Core.isDone(l);
-    return `<li class="${done ? 'done' : ''}"><a href="#/lesson/${l.id}"><span class="tick" aria-hidden="true">${done ? '✓' : ''}</span><span><b>Day ${l.day}: ${l.title}</b><small>${l.can}</small></span><span class="min">${d.tested ? 'Tested out' : Number.isFinite(d.score) ? d.score + '%' : ''}</span></a></li>`;
-  }).join('')}</ol>${COURSE.checks[w.n] || COURSE.mocks[w.n] ? `<p><a class="btn quiet" href="${testHref(w.n)}">${unitName(w.n)} ${testName(w.n)}</a></p>` : ''}</details>`).join('');
-  app.innerHTML = '<h1>Lessons</h1>' + list(COURSE.weeks.filter(w => w.n < 100)) +
-  `<h2>The full plan</h2><p>Each unit is 14 short days.</p><div class="wide"><table><thead><tr><th>Unit</th><th>Focus</th></tr></thead><tbody>${COURSE.plan.map(p => `<tr><td>${p[0]}</td><td>${p[1]}</td></tr>`).join('')}</tbody></table></div><p class="muted">This version contains First steps and units 1-${lastUnit()}.</p>
-  ${old.length ? `<h2>Older lessons</h2><p>These are from the first version of the course. They’re denser and optional, and new units will replace them.</p>${list(old)}` : ''}`;
+    return `<li class="${done ? 'done' : ''}"><a href="#/lesson/${l.id}"><span class="tick" aria-hidden="true">${done ? '✓' : ''}</span><span><b>Day ${l.day}: ${l.title}</b><small>${l.can}</small></span><span class="min">${!d.finished && d.tested ? 'Skipped' : ''}</span></a></li>`;
+  }).join('')}</ol>${mockLink(w.n)}</details>`).join('');
 }
-function viewLesson(id) {
-  const l = lesson(id); if (!l) return go('#/lessons'); if (l.first) return viewFirst(l);
-  app.innerHTML = `${back('#/lessons', 'Lessons')}<p class="muted">${unitName(l.week)}, day ${l.day}</p><h1>${l.title}</h1><p class="lead">${l.can}. Tap any blue Spanish to hear it.</p>
-  ${l.teach.map(b => `<section><h2>${b.h}</h2>${b.p ? `<p>${md(b.p)}</p>` : ''}${b.table ? table(b.table) : ''}${b.ex ? `<ul class="ex">${b.ex.map(e => `<li>${md('*' + e[0] + '*')}<span>${V(e[1])}</span></li>`).join('')}</ul>` : ''}${b.tip ? `<p class="tip">${md(b.tip)}</p>` : ''}</section>`).join('')}
-  <a class="btn" href="#/drill/${id}">Start the drills</a>
-  <nav class="more" aria-label="Rest of this day"><a href="#/listen/${id}">Listening</a><a href="#/read/${l.reading}/${id}">Reading</a><a href="#/practice/${id}">${l.practice.t === 'write' || l.practice.t === 'form' ? 'Writing' : 'Speaking'}</a></nav>`;
-}
-const forVariant = list => list.filter(d => !d.only || d.only === S().settings.variant);
-function drillSet(l) {
-  const own = x => forVariant(x.drills).map(d => ({ ...d, id: `${x.id}#${x.drills.indexOf(d)}`, d: x.id }));
-  if (l.drills !== 'mix') return own(l);
-  const pool = COURSE.lessons.filter(x => (l.mixWeeks || [l.week]).includes(x.week) && x.drills !== 'mix').flatMap(own);
-  const missed = Core.shuffle(pool.filter(d => S().misses[d.id])), rest = Core.shuffle(pool.filter(d => !S().misses[d.id]));
-  return missed.concat(rest).slice(0, 14);
-}
-function viewDrill(id) {
-  const l = lesson(id); if (!l) return go('#/lessons');
-  quiz(drillSet(l), {
-    back: back(`#/lesson/${id}`, l.title), track: true,
-    done(res) {
-      const pct = Math.round(res.filter(r => r.ok).length / res.length * 100);
-      mark(id, 'lesson'); S().days[id].score = Math.max(S().days[id].score || 0, pct); Core.save();
-      app.innerHTML = `<header class="hero"><p>${l.title}</p><h1>${pct}% correct</h1><p>${l.cards.length ? `${l.cards.length} new phrases are now in your flashcards.` : 'Your week in review is done.'}</p></header>${missedList(res)}
-      <a class="btn" href="#/cards">Go to flashcards</a> <a class="btn quiet" href="#/drill/${id}">Repeat the drills</a> <a class="btn quiet" href="#/today">Back to today</a>`;
-    }
-  });
-}
+function viewLesson(id) { const l = lesson(id); if (!l) return go('#/lessons'); viewFirst(l); }
 const audioOf = d => Array.isArray(d.say) ? d.say.map((x, i) => ({ text: V(x), pitch: i % 2 ? 0.85 : 1.1 })) : [{ text: V(d.say) }];
-const answerOf = d => plain(d.o ? d.o[0][0] : d.a ? (Array.isArray(d.a) ? d.a[0] : d.a) : d.say);
-const missedList = res => { const m = res.filter(r => !r.ok); return m.length ? `<h2>Worth another look</h2><ul class="ex">${m.map(r => `<li><span>${mdq(r.d.q)}</span><b lang="es">${esc(answerOf(r.d))}</b></li>`).join('')}</ul>` : '<p class="good">No mistakes.</p>'; };
+const answerOf = d => plain(d.o[0][0]);
+const missedList = res => { const m = res.filter(r => !r.ok); return m.length ? `<h2>Worth another look</h2><ul class="ex">${m.map(r => `<li><span>${mdq(r.d.q)}</span><b>${esc(answerOf(r.d))}</b></li>`).join('')}</ul>` : '<p class="good">No mistakes.</p>'; };
 
-/* ---- quiz engine: used by drills, checkpoints and reading questions ---- */
+/* ---- quiz engine: multiple choice, used by the mock tests and the reading questions ---- */
 function quiz(list, opt) {
   let i = 0; const res = [];
   const show = () => {
     if (i >= list.length) { keys = null; return opt.done(res); }
-    const d = list[i], audio = d.t === 'listen' || d.t === 'dict';
+    const d = list[i], audio = d.t === 'listen';
     let answered = false;
     app.innerHTML = `${opt.back}<progress max="${list.length}" value="${i}" aria-label="Progress"></progress><p class="muted">Question ${i + 1} of ${list.length}</p>${d.text ? `<div class="passage" lang="es">${V(d.text)}</div>` : ''}<h1 class="q">${mdq(d.q)}</h1>
     ${audio ? '<p><button class="btn" id="play">Play</button> <button class="btn quiet" id="slow">Slower</button></p>' : ''}<div id="ans"></div><div id="fb" aria-live="polite"></div>`;
@@ -244,10 +214,8 @@ function quiz(list, opt) {
     const finish = (ok, html) => {
       if (answered) return; answered = true;
       res.push({ d, ok });
-      if (opt.track && d.id) { if (ok) delete S().misses[d.id]; else S().misses[d.id] = (S().misses[d.id] || 0) + 1; Core.save(); }
       $('#fb').innerHTML = `<div class="${ok ? 'good' : 'bad'}"><b>${ok ? 'Correct.' : 'Not quite.'}</b> ${html}</div><button class="btn" id="next">${i + 1 < list.length ? 'Next' : 'Finish'}</button>`;
       const n = $('#next'); n.onclick = () => { Core.stop(); i++; show(); }; n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' });
-      if (d.t !== 'mc' && d.t !== 'read' && !audio && !/^\d/.test(answerOf(d)) && Core.speechState() === 'ok') speak(answerOf(d));
     };
     if (d.o) {
       const opts = Core.shuffle(d.o.map((o, k) => ({ o, right: k === 0 })));
@@ -261,51 +229,10 @@ function quiz(list, opt) {
       };
       $$('.opts button').forEach(b => b.onclick = () => pick(+b.dataset.k));
       keys = e => { if (/^[1-4]$/.test(e.key)) pick(+e.key - 1); };
-    } else if (d.t === 'order') {
-      const words = Core.shuffle(V(d.a).split(' ').map((w, k) => ({ w, k }))), out = [];
-      const draw = () => {
-        box.innerHTML = `<div class="line" aria-label="Your sentence">${out.map((x, n) => `<button data-out="${n}" lang="es">${x.w}</button>`).join('') || '<span class="muted">Tap the words in order</span>'}</div><div class="bank">${words.filter(x => !out.includes(x)).map(x => `<button data-in="${x.k}" lang="es">${x.w}</button>`).join('')}</div><button class="btn" id="go" ${out.length === words.length ? '' : 'disabled'}>Check</button>`;
-        $$('[data-in]').forEach(b => b.onclick = () => { out.push(words.find(x => x.k === +b.dataset.in)); draw(); });
-        $$('[data-out]').forEach(b => b.onclick = () => { out.splice(+b.dataset.out, 1); draw(); });
-        $('#go').onclick = () => { const ok = Core.check(out.map(x => x.w).join(' '), [d.a]).ok; $$('#ans button').forEach(b => b.disabled = true); finish(ok, `${ok ? '' : `<b lang="es">${esc(answerOf(d))}</b><br>`}${mdq(d.why)}`); };
-      };
-      draw(); keys = null;
-    } else {
-      box.innerHTML = `<form><label for="typed">Your answer</label><input id="typed" lang="es" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">${accents}<button class="btn">Check</button></form>`;
-      keys = null;
-      if (matchMedia('(pointer:fine)').matches) $('#typed').focus();
-      $('form', box).onsubmit = e => {
-        e.preventDefault(); if (answered) return;
-        const v = $('#typed').value; if (!v.trim()) return $('#typed').focus();
-        const r = Core.check(v, d.a || [d.say]);
-        $$('#ans input,#ans button').forEach(b => b.disabled = true);
-        finish(r.ok, `${r.accent ? `Watch the accents: <b lang="es">${esc(r.accent)}</b><br>` : r.ok ? '' : `<b lang="es">${esc(answerOf(d))}</b><br>`}${mdq(d.why)}`);
-      };
     }
     scrollTo(0, 0);
   };
   show();
-}
-
-/* ---- checkpoint ---- */
-function viewCheck(n) {
-  const set = COURSE.checks[n]; if (!set) return go('#/lessons');
-  const last = S().checks[n];
-  app.innerHTML = `${back('#/lessons', 'Lessons')}<h1>${unitName(n)} checkpoint</h1><p>${set.length} questions on grammar, vocabulary, and listening. Score 85% or more and the week is marked complete, with all its phrases added to your flashcards. Below that, you’ll see which lessons to study.</p>
-  ${last ? `<p>Your best score: <b>${last.best}%</b></p>` : ''}${Core.speechState() === 'none' ? '<p class="note">Some questions use audio, and this device has no Spanish voice yet. <a href="#/more">Set one up first</a>.</p>' : ''}<button class="btn" id="start">Start</button>`;
-  $('#start').onclick = () => quiz(Core.shuffle(set), {
-    back: back('#/lessons', 'Leave checkpoint'),
-    done(res) {
-      const pct = Math.round(res.filter(r => r.ok).length / res.length * 100), pass = pct >= 85, prev = S().checks[n];
-      S().checks[n] = { best: Math.max(pct, prev ? prev.best : 0), day: today() };
-      if (pass) COURSE.lessons.filter(l => l.week === n).forEach(l => { const d = S().days[l.id] = S().days[l.id] || {}; if (!d.finished) d.tested = today(); });
-      Core.save();
-      const weak = [...new Set(res.filter(r => !r.ok).map(r => r.d.d))].sort().map(lesson);
-      app.innerHTML = `<header class="hero"><p>${unitName(n)} checkpoint</p><h1>${pct}%: ${pass ? 'passed' : 'not there yet'}</h1><p>${pass ? unitName(n) + ' is complete and its phrases are in your flashcards.' : 'You need 85%. Study the lessons below, then try again.'}</p></header>
-      ${weak.length ? `<h2>${pass ? 'Quick refreshers' : 'Study these'}</h2><ul>${weak.map(l => `<li><a href="#/lesson/${l.id}">Day ${l.day}: ${l.title}</a></li>`).join('')}</ul>` : ''}${missedList(res)}
-      <h2>Now speak</h2><p>The app can’t grade speaking, so do this part honestly: introduce yourself for 30 seconds without notes.</p><a class="btn" href="#/practice/${COURSE.lessons.filter(l => l.week === n).at(-1).id}">Open the speaking task</a> <a class="btn quiet" href="#/today">Back to today</a>`;
-    }
-  });
 }
 
 /* ---- mock test: the app marks reading and listening, the learner marks writing and speaking ---- */
@@ -366,33 +293,16 @@ function viewCards() {
   show();
 }
 
-/* ---- listening ---- */
-function viewListen(id) {
-  const l = lesson(id); if (!l) return go('#/lessons');
-  const lines = l.dialogue.lines.map(x => ({ who: x[0], text: V(x[1]), en: V(x[2]), pitch: x[0] === 'A' ? 1.1 : 0.85 }));
-  app.innerHTML = `${back(`#/lesson/${id}`, l.title)}<h1>Listening: ${l.dialogue.title}</h1><ol class="steps"><li>Listen twice without the text.</li><li>Show the Spanish and listen again.</li><li>Check the English only at the end.</li></ol>
-  <p><button class="btn" id="all">Play dialogue</button> <button class="btn quiet" id="stop">Stop</button></p><p><button class="btn quiet" id="es" aria-pressed="false">Show Spanish</button> <button class="btn quiet" id="en" aria-pressed="false">Show English</button></p>
-  <ol class="talk hide-es hide-en">${lines.map((x, i) => `<li><b>${x.who}</b><div><button class="es" lang="es" data-line="${i}">${x.text}</button><span class="tr">${x.en}</span></div></li>`).join('')}</ol>
-  <h2>Then keep listening</h2><p>Use the rest of your listening time on real audio. This link needs internet.</p><p><a href="${l.link[1]}" target="_blank" rel="noopener">${l.link[0]}</a></p><button class="btn" id="done">Mark listening done</button>`;
-  const talk = $('.talk'), hi = i => $$('.talk li').forEach((li, k) => li.classList.toggle('now', k === i));
-  $('#all').onclick = () => speak(lines, hi); $('#stop').onclick = () => { Core.stop(); hi(-1); };
-  for (const k of ['es', 'en']) $('#' + k).onclick = e => { const off = talk.classList.toggle('hide-' + k); e.target.textContent = `${off ? 'Show' : 'Hide'} ${k === 'es' ? 'Spanish' : 'English'}`; e.target.setAttribute('aria-pressed', !off); };
-  $$('[data-line]').forEach(b => b.onclick = () => speak(lines[+b.dataset.line]));
-  $('#done').onclick = () => { mark(id, 'listen'); go(`#/lesson/${id}`); };
-}
-
 /* ---- reading ---- */
 function viewReadings() {
   app.innerHTML = `<h1>Readings</h1><p>Real texts by human authors and translators, quoted unchanged. Tap any word for its meaning.</p><ol class="tasks">${Object.entries(READINGS).sort((a, b) => a[1].level - b[1].level).map(([id, r]) => `<li class="${S().reads[id] ? 'done' : ''}"><a href="#/read/${id}"><span class="tick" aria-hidden="true">${S().reads[id] ? '✓' : ''}</span><span><b lang="es">${r.title}</b><small>${r.en}</small></span><span class="min">${r.level === 1 ? 'Easier' : 'Harder'}</span></a></li>`).join('')}</ol>`;
 }
 const WORD = /[\p{L}]+(?:-[\p{L}]+)*/gu;
-function viewRead(id, day) {
-  const r = READINGS[id]; if (!r) return go('#/readings');
-  const l = day && lesson(day);
-  app.innerHTML = `${l ? back(`#/lesson/${day}`, l.title) : back('#/readings', 'Readings')}<h1 lang="es">${r.title}</h1><p class="lead">${r.en}</p>${r.note ? `<p class="tip">${md(r.note)}</p>` : ''}${r.pre ? `<h2>Learn these first</h2><p class="muted">Tap to hear each word, then say it aloud.</p>${examples(r.pre)}` : ''}<p><button class="btn quiet" id="all">Listen to the text</button></p>
-  <div class="text" lang="es">${r.text.map((t, i) => `<p data-p="${i}">${t.replace(WORD, w => `<span role="button" tabindex="0" class="w" data-w="${esc(w.toLowerCase())}" data-p="${i}">${w}</span>`)}</p>`).join('')}</div><div id="word" class="word" aria-live="polite">Tap a word to see what it means.</div>
-  <button class="btn" id="qs">Answer the questions</button>
-  <p class="credit">By ${r.by}. From <a href="${r.url}" target="_blank" rel="noopener">${r.source}</a>. Licence: <a href="${r.lic[1]}" target="_blank" rel="noopener">${r.lic[0]}</a>. Pictures left out; text shown sentence by sentence.</p>`;
+/* A story with tap-for-meaning, shared by the Read tab and the story step. */
+const storyText = r => `<p><button class="btn quiet" id="all">Listen to the text</button></p><div class="text" lang="es">${r.text.map((t, i) => `<p data-p="${i}">${t.replace(WORD, w => `<span role="button" tabindex="0" class="w" data-w="${esc(w.toLowerCase())}" data-p="${i}">${w}</span>`)}</p>`).join('')}</div><div id="word" class="word" aria-live="polite">Tap a word to see what it means.</div>`;
+const credit = r => `<p class="credit">By ${r.by}. From <a href="${r.url}" target="_blank" rel="noopener">${r.source}</a>. Licence: <a href="${r.lic[1]}" target="_blank" rel="noopener">${r.lic[0]}</a>. Pictures left out; text shown sentence by sentence.</p>`;
+function wireStory(id) {
+  const r = READINGS[id];
   $('#all').onclick = () => speak(r.text, i => $$('.text p').forEach((p, k) => p.classList.toggle('now', k === i)));
   $$('.w').forEach(b => b.onclick = () => {
     const w = b.dataset.w, en = r.gloss[w] || 'no note for this word', cid = `my.${id}.${w}`, has = S().custom.some(c => c.id === cid);
@@ -401,11 +311,17 @@ function viewRead(id, day) {
     $('#add').onclick = e => { S().custom.push({ id: cid, es: w, en: `${en} (in: ${r.text[+b.dataset.p]})` }); Core.save(); e.target.disabled = true; e.target.textContent = 'In your cards'; };
     speak(w);
   });
+}
+function viewRead(id) {
+  const r = READINGS[id]; if (!r) return go('#/readings');
+  app.innerHTML = `${back('#/readings', 'Readings')}<h1 lang="es">${r.title}</h1><p class="lead">${r.en}</p>${r.note ? `<p class="tip">${md(r.note)}</p>` : ''}${r.pre ? `<h2>Learn these first</h2><p class="muted">Tap to hear each word, then say it aloud.</p>${examples(r.pre)}` : ''}${storyText(r)}
+  <button class="btn" id="qs">Answer the questions</button>${credit(r)}`;
+  wireStory(id);
   $('#qs').onclick = () => quiz(r.qs.map(q => ({ ...q, t: 'read' })), {
-    back: back(`#/read/${id}${l ? '/' + day : ''}`, 'Back to the text'),
+    back: back(`#/read/${id}`, 'Back to the text'),
     done(res) {
-      S().reads[id] = today(); if (l) mark(day, 'read'); Core.save();
-      app.innerHTML = `<h1>${res.filter(x => x.ok).length} of ${res.length} correct</h1><p>Try reading the text aloud once more. Rereading is where much of the learning happens.</p><a class="btn" href="#/${l ? 'lesson/' + day : 'readings'}">Continue</a> <a class="btn quiet" href="#/read/${id}${l ? '/' + day : ''}">Read again</a>`;
+      S().reads[id] = today(); Core.save();
+      app.innerHTML = `<h1>${res.filter(x => x.ok).length} of ${res.length} correct</h1><p>Try reading the text aloud once more. Rereading is where much of the learning happens.</p><a class="btn" href="#/readings">Continue</a> <a class="btn quiet" href="#/read/${id}">Read again</a>`;
     }
   });
 }
@@ -432,33 +348,15 @@ function wireRecorder() {
   };
   cleanup = () => { if (mr && mr.state === 'recording') mr.stop(); off(); if (url) URL.revokeObjectURL(url); };
 }
-function practiceBody(l) {
-  const p = l.practice;
-  let body = '';
-  if (p.t === 'speak') body = `<ul class="ex">${p.lines.map(x => `<li>${md('*' + x + '*')}</li>`).join('')}</ul>${recorder()}`;
-  if (p.t === 'role') body = `<ol class="role">${p.turns.map((x, i) => `<li><button class="btn quiet" data-ask="${i}">Play line ${i + 1}</button><details><summary>See the line and an example answer</summary><p lang="es">${V(x[0])}</p><p>${md('*' + x[1] + '*')}</p></details></li>`).join('')}</ol>${recorder()}`;
-  if (p.t === 'form') body = p.fields.map((f, i) => `<label for="f${i}" lang="es">${f}</label><input id="f${i}" data-f="${i}" autocomplete="off" spellcheck="false">`).join('') + `<p>${mdq(p.extra)}</p>`;
-  if (p.t === 'write' || p.t === 'form') body += `<label for="w">Your text</label><textarea id="w" rows="5" lang="es" spellcheck="false" autocapitalize="sentences"></textarea>${accents}<details><summary>Show an example answer</summary><p lang="es" class="pre">${V(p.model)}</p></details>`;
-  return `<h1>${p.title}</h1><p>${mdq(p.intro)}</p>${body}${p.check ? checks(p.check, 'c') : ''}`;
-}
+const practiceBody = l => `<h1>${l.practice.title}</h1><p>${mdq(l.practice.intro)}</p><label for="w">Your text</label><textarea id="w" rows="5" lang="es" spellcheck="false" autocapitalize="sentences"></textarea>${accents}<details><summary>Show an example answer</summary><p lang="es" class="pre">${V(l.practice.model)}</p></details>`;
 function wirePractice(l) {
-  const id = l.id, p = l.practice, saved = S().writing[id] || {}, val = k => typeof saved[k] === 'string' ? saved[k] : '';
-  $$('[data-ask]').forEach(b => b.onclick = () => speak(V(p.turns[+b.dataset.ask][0])));
-  const keep = () => { const o = {}; if ($('#w')) o.w = $('#w').value; $$('[data-f]').forEach(f => o['f' + f.dataset.f] = f.value); S().writing[id] = o; Core.save(); };
-  if ($('#w')) { $('#w').value = val('w'); $('#w').oninput = keep; }
-  $$('[data-f]').forEach(f => { f.value = val('f' + f.dataset.f); f.oninput = keep; });
-  wireRecorder();
-}
-function viewPractice(id) {
-  const l = lesson(id); if (!l) return go('#/lessons');
-  app.innerHTML = `${back(`#/lesson/${id}`, l.title)}${practiceBody(l)}<button class="btn" id="done">Mark done</button>`;
-  wirePractice(l);
-  $('#done').onclick = () => { mark(id, 'practice'); go(`#/lesson/${id}`); };
+  const saved = S().writing[l.id] || {};
+  $('#w').value = typeof saved.w === 'string' ? saved.w : '';
+  $('#w').oninput = () => { S().writing[l.id] = { at: Date.now(), w: $('#w').value }; Core.save(); };
 }
 
 /* ---- progress: calendar and list of finished parts ---- */
-const TASKS = { lesson: 'Lesson and drills', listen: 'Listening', read: 'Reading', practice: 'Speaking or writing' };
-const partsOf = l => l.first ? firstSteps(l).map(k => [k, FIRST[k][0], ((S().days[l.id] || {}).steps || {})[k]]) : Object.entries(TASKS).map(([k, t]) => [k, t, (S().days[l.id] || {})[k]]);
+const partsOf = l => firstSteps(l).map(k => [k, FIRST[k][0], ((S().days[l.id] || {}).steps || {})[k]]);
 /* Remembers what was done on which day, including repeats. */
 function record(what) { const w = S().work, d = today(); w[d] = w[d] || []; if (!w[d].includes(what)) w[d].push(what); }
 /* What was done on a day: recorded work, plus finish dates saved before the app kept that record. */
@@ -479,7 +377,7 @@ function viewProgress() {
   const known = Object.values(S().cards).filter(c => c.ivl >= 21).length, done = COURSE.lessons.filter(l => (S().days[l.id] || {}).finished).length;
   app.innerHTML = `<h1>Progress</h1><dl class="stats"><div><dt>Days you practised</dt><dd>${worked.size}</dd></div><div><dt>Lessons finished</dt><dd>${done}</dd></div><div><dt>Phrases met</dt><dd>${Core.items().length}</dd></div><div><dt>Well learned</dt><dd>${known}</dd></div></dl><p class="muted">“Well learned” means the next review is three or more weeks away.</p>
   <h2>When you practised</h2><div id="cal"></div><div id="what" class="tip" aria-live="polite"></div>
-  <h2>What you’ve completed</h2>${COURSE.weeks.filter(w => w.n < 100 || COURSE.lessons.some(l => l.week === w.n && S().days[l.id])).map(w => {
+  <h2>What you’ve completed</h2>${COURSE.weeks.map(w => {
     const ls = COURSE.lessons.filter(l => l.week === w.n), n = ls.filter(Core.isDone).length;
     return `<details class="week" ${current() && current().week === w.n ? 'open' : ''}><summary>${unitName(w.n)}: ${n} of ${ls.length} days</summary><progress max="${ls.length}" value="${n}" aria-label="Days done"></progress><ol class="parts">${ls.map(l => {
       const d = S().days[l.id] || {}, skipped = !d.finished && d.tested;
@@ -513,8 +411,8 @@ function viewMore() {
   <label for="voice">Voice</label><select id="voice"><option value="">Automatic</option>${vs.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === s.voice ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}</select>
   <p><button class="btn quiet" id="test">Test the voice</button></p>
   ${st === 'none' ? '<p class="note">This browser has no Spanish voice yet.</p>' : ''}<details ${st === 'none' ? 'open' : ''}><summary>Add or improve a Spanish voice</summary><p><b>Windows:</b> open this app in Microsoft Edge while online, which usually offers Spanish voices with nothing to install. For offline use, go to Settings, Time &amp; language, Speech, Manage voices, Add voices, and choose Spanish.</p><p><b>Android:</b> search your phone’s Settings for “text-to-speech”. Open the settings of the speech engine, choose Install voice data, and download Spanish. Then reopen this app.</p></details>
-  <h2>Move or back up your progress</h2><p>Progress lives only in this browser. Save a file here, then load it on your other device. Loading replaces that device’s progress; it doesn’t combine the two.</p><p><button class="btn" id="export">Save progress file</button> <button class="btn quiet" id="import">Load progress file</button><input type="file" id="file" accept=".json,application/json" hidden></p>
-  <h2>Install</h2><p id="inst"></p><h2>About</h2><p>The lessons, dialogues, drills, and short daily texts were written with AI (Claude), so check with a teacher if something looks wrong. The texts under Read are by human authors, credited under each one.</p><p><button class="btn danger" id="reset">Erase all progress</button></p>`;
+  <h2>Move or back up your progress</h2><p>Progress lives only in this browser. Save a file here, then load it on your other device and choose Combine. To bring both devices up to date, do the same again in the other direction.</p><p><button class="btn" id="export">Save progress file</button> <button class="btn quiet" id="import">Load progress file</button><input type="file" id="file" accept=".json,application/json" hidden></p><div id="loaded" aria-live="polite"></div>
+  <h2>Install</h2><p id="inst"></p><h2>About</h2><p>The lessons, conversations, mock tests and short daily texts were written with AI (Claude), so check with a teacher if something looks wrong. The texts under Read are by human authors, credited under each one.</p><p><button class="btn danger" id="reset">Erase all progress</button></p>`;
   const eta = () => { const f = Core.finishDate(); $('#eta').textContent = `Expected finish: ${fmt(f.date)}, about ${Math.max(1, Math.round(f.days / 7))} weeks from now. One short day takes about 25 to 30 minutes.`; }; eta();
   wireAbout(() => toast('Saved.'));
   $('#minutes').onchange = e => { s.minutes = +e.target.value; Core.save(); eta(); };
@@ -530,16 +428,29 @@ function viewMore() {
     let d = null; try { d = Core.clean(JSON.parse(await f.text())); } catch (_) {}
     if (!d) return toast('That isn’t a progress file from this app. Nothing was changed.', 6000);
     const when = x => x ? new Date(x).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : 'never';
-    if (!confirm(`Replace the progress on this device?\n\nFile: ${Object.keys(d.cards).length} cards, saved ${when(d.saved)}\nThis device: ${Object.keys(S().cards).length} cards, saved ${when(S().saved)}`)) return;
-    Core.S = d; if (Core.save()) toast('Progress loaded.'); route();
+    const sum = x => `lessons finished: ${COURSE.lessons.filter(l => (x.days[l.id] || {}).finished).length}, last saved ${when(x.saved)}`;
+    $('#loaded').innerHTML = `<div class="tip"><p><b>File:</b> ${sum(d)}<br><b>This device:</b> ${sum(S())}</p><p><button class="btn" id="combine">Combine</button> <button class="btn quiet" id="replace">Replace</button> <button class="btn quiet" id="cancel">Cancel</button></p><p>Combine keeps what you did on both devices. Replace erases this device’s progress and uses only the file, which is useful for restoring a backup.</p></div>`;
+    $('#loaded').scrollIntoView({ block: 'nearest' });
+    const use = (x, text) => { Core.S = x; toast(Core.save() ? text : 'The progress couldn’t be saved: this browser’s storage is full or blocked.', 6000); route(); };
+    $('#combine').onclick = () => use(completeDays(Core.merge(S(), d)), 'Progress combined.');
+    $('#replace').onclick = () => { if (confirm('Replace all progress on this device with the file? This can’t be undone.')) use(d, 'Progress loaded.'); };
+    $('#cancel').onclick = () => { $('#loaded').innerHTML = ''; };
   };
   $('#reset').onclick = () => { if (confirm('Erase all progress on this device? This can’t be undone unless you’ve saved a progress file.')) { Core.S = Core.fresh(); Core.save(); go('#/today'); } };
   const standalone = matchMedia('(display-mode: standalone)').matches;
   $('#inst').innerHTML = standalone ? 'The app is installed.' : installEvent ? '<button class="btn" id="add">Install the app</button>' : location.protocol === 'file:' ? 'You’re using the app straight from a folder, which works on this PC. Installing needs the hosted version.' : 'In your browser’s menu, choose “Add to Home screen” or “Install app”.';
   if ($('#add')) $('#add').onclick = async () => { installEvent.prompt(); await installEvent.userChoice; installEvent = null; viewMore(); };
 }
+/* After combining, a day whose parts were split between two devices may now be complete. */
+function completeDays(s) {
+  for (const l of COURSE.lessons) {
+    const d = s.days[l.id]; if (!d || d.finished) continue;
+    const when = firstSteps(l).map(k => (d.steps || {})[k]);
+    if (when.every(Number.isFinite)) { d.finished = Math.max(...when); delete d.tested; }
+  }
+  return s;
+}
 async function exportFile() {
-  Core.save();
   const d = new Date(), name = `spanish-a1-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
   const blob = new Blob([JSON.stringify(S())], { type: 'application/json' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
@@ -552,10 +463,9 @@ function go(h) { if (location.hash === h) route(); else location.hash = h; }
 function route() {
   Core.stop(); keys = null; if (cleanup) { cleanup(); cleanup = null; }
   const [v, a, b] = location.hash.replace(/^#\//, '').split('/');
-  const views = { today: viewToday, day: viewDay, lessons: viewLessons, lesson: viewLesson, drill: viewDrill, check: x => viewCheck(+x), mock: x => viewMock(+x), cards: viewCards, listen: viewListen, readings: viewReadings, read: viewRead, practice: viewPractice, progress: viewProgress, more: viewMore };
-  const f = ['drill', 'listen', 'practice'].includes(v) && lesson(a);
-  if (f && f.first) viewLesson(a); else (views[v] || viewToday)(a, b);
-  const tab = { day: 'today', lesson: 'lessons', drill: 'lessons', check: 'lessons', mock: 'lessons', read: 'readings' }[v] || (views[v] ? v : 'today');
+  const views = { today: viewToday, day: viewDay, lessons: viewLessons, lesson: viewLesson, mock: x => viewMock(+x), cards: viewCards, readings: viewReadings, read: viewRead, progress: viewProgress, more: viewMore };
+  (views[v] || viewToday)(a, b);
+  const tab = { day: 'today', lesson: 'lessons', mock: 'lessons', read: 'readings' }[v] || (views[v] ? v : 'today');
   $$('#nav a').forEach(x => x.getAttribute('href') === '#/' + tab ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
   scrollTo(0, 0);
 }
@@ -565,7 +475,7 @@ document.addEventListener('click', e => {
   /* A link to the screen we're already on doesn't fire hashchange, so redraw it here. */
   const link = e.target.closest('a[href^="#/"]'); if (link && link.getAttribute('href') === location.hash) { e.preventDefault(); return route(); }
   const c = e.target.closest('[data-char]');
-  if (c) { const f = $('#w') || $('#typed'); if (f && !f.disabled) { f.setRangeText(c.dataset.char, f.selectionStart, f.selectionEnd, 'end'); f.focus(); f.dispatchEvent(new Event('input')); } }
+  if (c) { const f = $('#w'); if (f) { f.setRangeText(c.dataset.char, f.selectionStart, f.selectionEnd, 'end'); f.focus(); f.dispatchEvent(new Event('input')); } }
 });
 document.addEventListener('keydown', e => { if (e.target.matches('span[role=button]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return e.target.click(); } if (keys && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT|A|SUMMARY)$/.test(e.target.tagName)) keys(e); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; if (location.hash === '#/more') viewMore(); });

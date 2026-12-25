@@ -26,6 +26,33 @@ const Core = (() => {
     s.saved = Number.isFinite(raw.saved) ? raw.saved : 0;
     return s;
   }
+  /* Combines this device's progress (a) with a cleaned progress file (b). Nothing done on either side is lost,
+     and loading the same file again changes nothing. Settings stay this device's own. */
+  function merge(a, b) {
+    const s = clean(JSON.parse(JSON.stringify(a))), newer = b.saved > a.saved ? b : a, older = newer === a ? b : a, num = Number.isFinite;
+    const each = (k, join) => { const o = {}; for (const id of new Set([...Object.keys(a[k]), ...Object.keys(b[k])])) { const v = join(a[k][id], b[k][id], id); if (v !== undefined) o[id] = v; } s[k] = o; };
+    const pick = (x, y, f) => num(x) && num(y) ? f(x, y) : num(x) ? x : num(y) ? y : undefined;
+    const join = (x, y, f) => { const o = {}; x = isObj(x) ? x : {}; y = isObj(y) ? y : {}; for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) { const v = pick(x[k], y[k], k === 'score' || k === 'best' ? Math.max : f); if (v !== undefined) o[k] = v; } return o; };
+    each('days', (x, y) => {
+      const d = join(x, y, Math.min), steps = join(x && x.steps, y && y.steps, Math.min);
+      if (Object.keys(steps).length) d.steps = steps;
+      if (d.finished) delete d.tested;
+      return d;
+    });
+    each('cards', (x, y) => !x ? y : !y ? x : (y.last || 0) > (x.last || 0) || ((y.last || 0) === (x.last || 0) && (y.reps || 0) > (x.reps || 0)) ? y : x);
+    each('log', (x, y) => pick(x, y, Math.max)); /* the larger count, not the sum, so a repeated load doesn't count twice */
+    each('reads', (x, y) => pick(x, y, Math.max));
+    each('checks', (x, y) => join(x, y, Math.max));
+    each('work', (x, y) => [...new Set([...(x || []), ...(y || [])])]);
+    const filled = w => isObj(w) && Object.values(w).some(t => typeof t === 'string' && t.trim());
+    const at = w => num(w.at) ? w.at : 0; /* when the text was last typed; missing on texts from before v9 */
+    each('writing', (x, y, id) => { const n = newer.writing[id], o = older.writing[id]; return !filled(n) ? (filled(o) ? o : undefined) : filled(o) && at(o) > at(n) ? o : n; });
+    s.misses = { ...newer.misses };
+    s.custom = a.custom.concat(b.custom.filter(c => !a.custom.some(x => x.id === c.id)));
+    s.newLog = a.newLog.day === b.newLog.day ? { day: a.newLog.day, n: Math.max(a.newLog.n, b.newLog.n) } : a.newLog.day > b.newLog.day ? a.newLog : b.newLog;
+    if (!a.settings.asked && !a.settings.name && !a.settings.place && !a.settings.placeEn) for (const k of ['name', 'place', 'placeEn', 'asked']) s.settings[k] = b.settings[k];
+    return JSON.parse(JSON.stringify(s));
+  }
   let S = fresh();
   try {
     const t = localStorage.getItem(KEY);
@@ -61,7 +88,6 @@ const Core = (() => {
     c.reps = (c.reps || 0) + 1; c.last = day;
     return c;
   }
-  const lessonDone = id => !!(S.days[id] && (S.days[id].lesson || S.days[id].tested));
   /* Phrases from First steps and the short days. Skipped days don't count: the learner already knew them. */
   const practised = l => !!(S.days[l.id] && S.days[l.id].finished);
   const phrases = l => l.first.map((p, i) => ({ id: `${l.id}.${i}`, es: V(p[0]), en: V(p[2]) }));
@@ -74,7 +100,6 @@ const Core = (() => {
   }
   function items() {
     const out = [];
-    for (const l of COURSE.lessons) if (lessonDone(l.id)) l.cards.forEach((c, i) => out.push({ id: `${l.id}.${i}`, es: V(c[0]), en: V(c[1]) }));
     for (const l of COURSE.lessons) if (l.first && practised(l)) out.push(...phrases(l));
     return out.concat(S.custom);
   }
@@ -156,5 +181,5 @@ const Core = (() => {
       next(0);
     });
   }
-  return { get S() { return S; }, set S(x) { S = x; }, get storageOk() { return storageOk; }, fresh, clean, save, today, V, esc, schedule, queue, grade, items, lessonDone, isDone, doneCount, finishDate, norm, check, shuffle, warm, plainName, voices, voice, speechState, say, stop };
+  return { get S() { return S; }, set S(x) { S = x; }, get storageOk() { return storageOk; }, fresh, clean, merge, save, today, V, esc, schedule, queue, grade, items, isDone, doneCount, finishDate, norm, check, shuffle, warm, plainName, voices, voice, speechState, say, stop };
 })();
