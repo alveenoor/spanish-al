@@ -23,45 +23,24 @@ const checks = (list, id) => `<fieldset class="self"><legend>Check yourself</leg
 const accents = '<div class="accents">' + 'á é í ó ú ü ñ ¿ ¡'.split(' ').map(c => `<button type="button" data-char="${c}" aria-label="Insert ${c}">${c}</button>`).join('') + '</div>';
 function mark(id, task) {
   const d = S().days[id] = S().days[id] || {};
-  d[task] = d[task] || today();
+  d[task] = d[task] || today(); record(`${id}/${task}`);
   if (['lesson', 'listen', 'read', 'practice'].every(k => d[k])) d.finished = d.finished || today();
   if (!Core.save()) toast('Your progress couldn’t be saved: this browser’s storage is full or blocked.', 8000);
 }
 const testHref = n => COURSE.mocks[n] ? `#/mock/${n}` : `#/check/${n}`, testName = n => COURSE.mocks[n] ? 'mock test' : 'checkpoint';
-const current = () => COURSE.lessons.find(l => !Core.isDone(l));
+const current = () => COURSE.lessons.find(l => l.first && !Core.isDone(l));
+/* Units above 100 are the older weeks 2-6 (see data/old.js). */
+const unitName = n => n > 100 ? `Older week ${n - 100}` : n ? `Unit ${n}` : 'First steps';
+const lastUnit = () => COURSE.weeks.filter(w => w.n < 100).at(-1).n;
 const fmt = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 /* ---- today ---- */
 function viewToday() {
-  const l = current(), q = Core.queue(), m = S().settings.minutes, f = Core.finishDate(), t = x => Math.max(5, Math.round(m * x / 60));
-  const pace = `<p class="pace">At ${m} minutes a day, you’ll finish the course around <b>${fmt(f.date)}</b>. <a href="#/more">Change pace</a></p>`;
-  const warn = q.due.length + q.waiting > 60 ? `<p class="note">You have ${q.due.length + q.waiting} cards to review or learn. Work through some before starting more lessons, or they’ll pile up.</p>` : '';
+  const l = current();
   const store = Core.storageOk ? '' : '<p class="note">This browser is blocking storage, so progress won’t be kept. Leave private browsing or allow site data.</p>';
-  if (!l) {
-    app.innerHTML = `<header class="hero"><p>Up to date</p><h1>Week ${COURSE.weeks.at(-1).n} is finished</h1><p>You’ve done every week in this version. Keep your flashcards going until the next one.</p></header>${store}
-    <a class="btn" href="#/cards">Review cards (${q.all.length})</a>${pace}`;
-    return;
-  }
-  if (l.first) return todayFirst(l, store);
-  const d = S().days[l.id] || {};
-  const cardsDone = Core.lessonDone(l.id) && !q.all.length;
-  const row = (href, name, sub, min, done) => `<li class="${done ? 'done' : ''}"><a href="${href}"><span class="tick" aria-hidden="true">${done ? '✓' : ''}</span><span><b>${name}</b><small>${sub}</small></span><span class="min">${done ? 'Done' : min + ' min'}</span></a></li>`;
-  const cards = row('#/cards', 'Flashcards', q.all.length ? `${q.due.length} to review, ${q.news.length} new` : Core.lessonDone(l.id) ? 'All caught up' : 'New cards unlock after the lesson', t(10), cardsDone);
-  const les = row(`#/lesson/${l.id}`, 'Lesson and drills', l.title, t(15), d.lesson);
-  const prev = COURSE.lessons[COURSE.lessons.indexOf(l) - 1], early = prev && S().days[prev.id] && S().days[prev.id].finished === today();
-  app.innerHTML = `<header class="hero"><p>Week ${l.week}, day ${l.day}</p><h1>${l.title}</h1><p>${l.can}</p></header>${store}
-  <p class="note">Weeks 2 to 6 are still in the older, denser style. They’ll be rebuilt at week 1’s pace, so there’s no need to push through them now.</p>
-  ${early ? '<p class="good">You’ve finished today’s work. This is the next day, ready if you want to keep going.</p>' : ''}${warn}
-  <ol class="tasks">${q.due.length ? cards + les : les + cards}
-  ${row(`#/listen/${l.id}`, 'Listening', l.dialogue.title + ', then audio or video', t(15), d.listen)}
-  ${row(`#/read/${l.reading}/${l.id}`, 'Reading', `<span lang="es">${READINGS[l.reading].title}</span>`, t(10), d.read)}
-  ${row(`#/practice/${l.id}`, l.practice.t === 'write' || l.practice.t === 'form' ? 'Writing' : 'Speaking', l.practice.title, t(10), d.practice)}</ol>
-  <p><button class="btn quiet" id="skip">Finish this day and move on</button></p>
-  ${l.day === 7 ? `<p><a class="btn" href="${testHref(l.week)}">Take the week ${l.week} ${testName(l.week)}</a></p>` : COURSE.checks[l.week] ? `<p>Know this already? <a href="#/check/${l.week}">Take the checkpoint</a> to skip the week.</p>` : ''}${pace}`;
-  $('#skip').onclick = () => {
-    if (!d.lesson && !confirm('You haven’t finished this day’s lesson, so its flashcards will stay locked. Move on anyway?')) return;
-    (S().days[l.id] = S().days[l.id] || {}).finished = today(); Core.save(); route();
-  };
+  if (l) return todayFirst(l, store);
+  app.innerHTML = `<header class="hero"><p>Up to date</p><h1>${unitName(lastUnit())} is finished</h1><p>You’ve done every unit in this version. Keep your flashcards going until the next one.</p></header>${store}
+  <p><a class="btn" href="#/cards">Review cards (${Core.queue().all.length})</a></p><p>Want more practice? The older, denser weeks are at the bottom of <a href="#/lessons">Lessons</a>.</p>`;
 }
 
 /* ---- shared pieces ---- */
@@ -78,7 +57,7 @@ function wireTalk(lines) {
   return hi;
 }
 
-/* ---- short days: First steps and week 1 (see first.js and days1.js) ---- */
+/* ---- short days: First steps and the units (see first.js and days1.js) ---- */
 const FIRST = { warm: ['Warm up', 'Phrases from earlier days', 3], learn: ['New phrases', 'One at a time: listen, then say it', 6], ear: ['By ear', 'Understand it without seeing it', 3], scene: ['A tiny conversation', 'Made only of phrases you know', 5], swap: ['Change it', 'Say something new with what you know', 4], read: ['Read aloud', 'A few lines, no new words', 4], write: ['Write a little', 'A line or two about you', 4], recall: ['From memory', 'Say each phrase, then check', 4] };
 const isReview = l => !l.first.length;
 function firstSteps(l) {
@@ -87,7 +66,7 @@ function firstSteps(l) {
 }
 const firstLeft = l => firstSteps(l).filter(k => !((S().days[l.id] || {}).steps || {})[k]);
 const weekLessons = l => COURSE.lessons.filter(x => x.week === l.week);
-const dayName = l => `${l.week ? 'Week ' + l.week : 'First steps'}, day ${l.day} of ${weekLessons(l).length}`;
+const dayName = l => `${unitName(l.week)}, day ${l.day} of ${weekLessons(l).length}`;
 /* Today's phrases, or on a review day everything since the last review. */
 function dayPhrases(l) {
   if (!isReview(l)) return l.first;
@@ -109,6 +88,7 @@ function wireAbout(then) {
 }
 function todayFirst(l, store) {
   const steps = firstSteps(l), left = firstLeft(l), prev = COURSE.lessons[COURSE.lessons.indexOf(l) - 1], early = prev && S().days[prev.id] && S().days[prev.id].finished === today();
+  const rest = l.week < lastUnit() ? `Skip to unit ${l.week + 1}` : 'Skip the rest of this unit';
   const mins = steps.reduce((n, k) => n + FIRST[k][2], 0), count = l.first.length;
   app.innerHTML = `<header class="hero"><p>${dayName(l)}</p><h1>${l.title}</h1><p>${l.can}</p></header>${store}
   ${early ? '<p class="good">You’ve finished today’s work. Stop here, or carry on if you’d like more.</p>' : ''}
@@ -116,14 +96,14 @@ function todayFirst(l, store) {
   <p><a class="btn big" href="#/day/${l.id}/${left[0]}">${left.length < steps.length ? 'Continue' : 'Start'}</a></p>
   ${S().settings.asked ? '' : `<section class="about"><h2>Make the phrases yours</h2><p>The app can use your name and country instead of “Alex” and “Bangladesh”. They stay on this device and in any progress file you save.</p>${aboutForm()}<p><button class="btn quiet" id="later">Keep the examples</button></p></section>`}
   ${l.extra ? `<p class="muted">More time today? <a href="${l.extra[1]}" target="_blank" rel="noopener">${l.extra[0]}</a> (needs internet)</p>` : ''}
-  <p><button class="btn quiet" id="skip">Skip this day</button> <button class="btn quiet" id="skipall">Skip to week ${l.week + 1}</button></p>`;
+  <p><button class="btn quiet" id="skip">Skip this day</button> <button class="btn quiet" id="skipall">${rest}</button></p>`;
   if (!S().settings.asked) { wireAbout(route); $('#later').onclick = () => { S().settings.asked = true; Core.save(); route(); }; }
   const skip = list => { list.forEach(x => { const d = S().days[x.id] = S().days[x.id] || {}; if (!d.finished) d.tested = today(); }); Core.save(); route(); };
   $('#skip').onclick = () => skip([l]);
-  $('#skipall').onclick = () => { if (confirm(`Skip the rest of ${l.week ? 'week ' + l.week : 'First steps'} and go to week ${l.week + 1}?`)) skip(weekLessons(l)); };
+  $('#skipall').onclick = () => { if (confirm(`${rest}? You’ll skip every day left in ${l.week ? 'unit ' + l.week : 'First steps'}.`)) skip(weekLessons(l)); };
 }
 function firstDone(l, k) {
-  const d = S().days[l.id] = S().days[l.id] || {}; d.steps = d.steps || {}; d.steps[k] = today();
+  const d = S().days[l.id] = S().days[l.id] || {}; d.steps = d.steps || {}; d.steps[k] = d.steps[k] || today(); record(`${l.id}/${k}`);
   const next = firstLeft(l)[0]; if (!next) { d.finished = d.finished || today(); delete d.tested; }
   S().log[today()] = (S().log[today()] || 0) + 1;
   if (!Core.save()) toast('Your progress couldn’t be saved: this browser’s storage is full or blocked.', 8000);
@@ -131,7 +111,7 @@ function firstDone(l, k) {
 }
 function viewDay(id, k) { const l = lesson(id); if (!l) return go('#/lessons'); if (!l.first) return go(`#/lesson/${id}`); viewFirst(l, k); }
 function viewFirst(l, k) {
-  const steps = firstSteps(l), n = steps.indexOf(k), rate = Math.min(0.7, S().settings.rate);
+  const steps = firstSteps(l), n = steps.indexOf(k), rate = Math.min(0.7 + 0.03 * Math.max(0, l.week - 2), S().settings.rate); /* slow at first, a little faster from unit 3 */
   if (n < 0) { app.innerHTML = `${back('#/lessons', 'Lessons')}<p class="muted">${dayName(l)}</p><h1>${l.title}</h1><p class="lead">${l.can}.</p>${firstList(l)}`; return; }
   const head = `${back('#/today', 'Today')}<progress max="${steps.length}" value="${n}" aria-label="Progress"></progress><p class="muted">Step ${n + 1} of ${steps.length}: ${FIRST[k][0]}</p>`, foot = '<p><button class="btn big" id="done">Done</button></p>';
   const wireDone = () => $('#done').onclick = () => firstDone(l, k);
@@ -210,16 +190,18 @@ const FIRST_VIEWS = {
 
 /* ---- lessons ---- */
 function viewLessons() {
-  const open = (current() || COURSE.lessons.at(-1)).week;
-  app.innerHTML = '<h1>Lessons</h1>' + COURSE.weeks.map(w => `<details class="week" ${w.n === open ? 'open' : ''}><summary>${w.n ? `Week ${w.n}: ${w.title}` : w.title}</summary><p>${w.can}</p><ol class="tasks">${COURSE.lessons.filter(l => l.week === w.n).map(l => {
+  const open = (current() || {}).week, old = COURSE.weeks.filter(w => w.n > 100);
+  const list = ws => ws.map(w => `<details class="week" ${w.n === open ? 'open' : ''}><summary>${w.n ? `${unitName(w.n)}: ${w.title}` : w.title}</summary><p>${w.can}</p><ol class="tasks">${COURSE.lessons.filter(l => l.week === w.n).map(l => {
     const d = S().days[l.id] || {}, done = Core.isDone(l);
     return `<li class="${done ? 'done' : ''}"><a href="#/lesson/${l.id}"><span class="tick" aria-hidden="true">${done ? '✓' : ''}</span><span><b>Day ${l.day}: ${l.title}</b><small>${l.can}</small></span><span class="min">${d.tested ? 'Tested out' : Number.isFinite(d.score) ? d.score + '%' : ''}</span></a></li>`;
-  }).join('')}</ol>${COURSE.checks[w.n] || COURSE.mocks[w.n] ? `<p><a class="btn quiet" href="${testHref(w.n)}">Week ${w.n} ${testName(w.n)}</a></p>` : ''}</details>`).join('') +
-  `<h2>The full plan</h2><div class="wide"><table><thead><tr><th>Weeks</th><th>Focus</th></tr></thead><tbody>${COURSE.plan.map(p => `<tr><td>${p[0]}</td><td>${p[1]}</td></tr>`).join('')}</tbody></table></div><p class="muted">This version contains First steps and week${COURSE.weeks.length > 1 ? `s 1-${COURSE.weeks.at(-1).n}` : ' 1'}.</p>`;
+  }).join('')}</ol>${COURSE.checks[w.n] || COURSE.mocks[w.n] ? `<p><a class="btn quiet" href="${testHref(w.n)}">${unitName(w.n)} ${testName(w.n)}</a></p>` : ''}</details>`).join('');
+  app.innerHTML = '<h1>Lessons</h1>' + list(COURSE.weeks.filter(w => w.n < 100)) +
+  `<h2>The full plan</h2><p>Each unit is 14 short days.</p><div class="wide"><table><thead><tr><th>Unit</th><th>Focus</th></tr></thead><tbody>${COURSE.plan.map(p => `<tr><td>${p[0]}</td><td>${p[1]}</td></tr>`).join('')}</tbody></table></div><p class="muted">This version contains First steps and units 1-${lastUnit()}.</p>
+  ${old.length ? `<h2>Older lessons</h2><p>These are from the first version of the course. They’re denser and optional, and new units will replace them.</p>${list(old)}` : ''}`;
 }
 function viewLesson(id) {
   const l = lesson(id); if (!l) return go('#/lessons'); if (l.first) return viewFirst(l);
-  app.innerHTML = `${back('#/today', 'Today')}<p class="muted">Week ${l.week}, day ${l.day}</p><h1>${l.title}</h1><p class="lead">${l.can}. Tap any blue Spanish to hear it.</p>
+  app.innerHTML = `${back('#/lessons', 'Lessons')}<p class="muted">${unitName(l.week)}, day ${l.day}</p><h1>${l.title}</h1><p class="lead">${l.can}. Tap any blue Spanish to hear it.</p>
   ${l.teach.map(b => `<section><h2>${b.h}</h2>${b.p ? `<p>${md(b.p)}</p>` : ''}${b.table ? table(b.table) : ''}${b.ex ? `<ul class="ex">${b.ex.map(e => `<li>${md('*' + e[0] + '*')}<span>${V(e[1])}</span></li>`).join('')}</ul>` : ''}${b.tip ? `<p class="tip">${md(b.tip)}</p>` : ''}</section>`).join('')}
   <a class="btn" href="#/drill/${id}">Start the drills</a>
   <nav class="more" aria-label="Rest of this day"><a href="#/listen/${id}">Listening</a><a href="#/read/${l.reading}/${id}">Reading</a><a href="#/practice/${id}">${l.practice.t === 'write' || l.practice.t === 'form' ? 'Writing' : 'Speaking'}</a></nav>`;
@@ -309,19 +291,19 @@ function quiz(list, opt) {
 function viewCheck(n) {
   const set = COURSE.checks[n]; if (!set) return go('#/lessons');
   const last = S().checks[n];
-  app.innerHTML = `${back('#/today', 'Today')}<h1>Week ${n} checkpoint</h1><p>${set.length} questions on grammar, vocabulary, and listening. Score 85% or more and the week is marked complete, with all its phrases added to your flashcards. Below that, you’ll see which lessons to study.</p>
+  app.innerHTML = `${back('#/lessons', 'Lessons')}<h1>${unitName(n)} checkpoint</h1><p>${set.length} questions on grammar, vocabulary, and listening. Score 85% or more and the week is marked complete, with all its phrases added to your flashcards. Below that, you’ll see which lessons to study.</p>
   ${last ? `<p>Your best score: <b>${last.best}%</b></p>` : ''}${Core.speechState() === 'none' ? '<p class="note">Some questions use audio, and this device has no Spanish voice yet. <a href="#/more">Set one up first</a>.</p>' : ''}<button class="btn" id="start">Start</button>`;
   $('#start').onclick = () => quiz(Core.shuffle(set), {
-    back: back('#/today', 'Leave checkpoint'),
+    back: back('#/lessons', 'Leave checkpoint'),
     done(res) {
       const pct = Math.round(res.filter(r => r.ok).length / res.length * 100), pass = pct >= 85, prev = S().checks[n];
       S().checks[n] = { best: Math.max(pct, prev ? prev.best : 0), day: today() };
       if (pass) COURSE.lessons.filter(l => l.week === n).forEach(l => { const d = S().days[l.id] = S().days[l.id] || {}; if (!d.finished) d.tested = today(); });
       Core.save();
       const weak = [...new Set(res.filter(r => !r.ok).map(r => r.d.d))].sort().map(lesson);
-      app.innerHTML = `<header class="hero"><p>Week ${n} checkpoint</p><h1>${pct}%: ${pass ? 'passed' : 'not there yet'}</h1><p>${pass ? 'Week ' + n + ' is complete and its phrases are in your flashcards.' : 'You need 85%. Study the lessons below, then try again.'}</p></header>
+      app.innerHTML = `<header class="hero"><p>${unitName(n)} checkpoint</p><h1>${pct}%: ${pass ? 'passed' : 'not there yet'}</h1><p>${pass ? unitName(n) + ' is complete and its phrases are in your flashcards.' : 'You need 85%. Study the lessons below, then try again.'}</p></header>
       ${weak.length ? `<h2>${pass ? 'Quick refreshers' : 'Study these'}</h2><ul>${weak.map(l => `<li><a href="#/lesson/${l.id}">Day ${l.day}: ${l.title}</a></li>`).join('')}</ul>` : ''}${missedList(res)}
-      <h2>Now speak</h2><p>The app can’t grade speaking, so do this part honestly: introduce yourself for 30 seconds without notes.</p><a class="btn" href="#/practice/w${n}d7">Open the speaking task</a> <a class="btn quiet" href="#/today">Back to today</a>`;
+      <h2>Now speak</h2><p>The app can’t grade speaking, so do this part honestly: introduce yourself for 30 seconds without notes.</p><a class="btn" href="#/practice/${COURSE.lessons.filter(l => l.week === n).at(-1).id}">Open the speaking task</a> <a class="btn quiet" href="#/today">Back to today</a>`;
     }
   });
 }
@@ -349,7 +331,7 @@ function viewMock(n) {
     const weak = [...new Set(all.filter(r => !r.ok && r.d.w).map(r => r.d.w))].sort((a, b) => a - b).map(w => COURSE.weeks.find(x => x.n === w)).filter(Boolean);
     app.innerHTML = `<header class="hero"><p>Mock test</p><h1>${total} of 100: ${pass ? 'passed' : 'not there yet'}</h1><p>You need 30 of 50 in each pair of skills.</p></header>
     <table><thead><tr><th>Paper</th><th>Points</th></tr></thead><tbody>${Object.entries(P).map(([k, v]) => `<tr><td>${k[0].toUpperCase() + k.slice(1)}${k === 'writing' || k === 'speaking' ? ' (your own marks)' : ''}</td><td>${v} of 25</td></tr>`).join('')}<tr><td><b>Reading + writing</b></td><td><b>${g1} of 50</b></td></tr><tr><td><b>Listening + speaking</b></td><td><b>${g2} of 50</b></td></tr></tbody></table>
-    ${weak.length ? `<h2>Weeks to revisit</h2><ul>${weak.map(w => `<li>Week ${w.n}: ${w.title}</li>`).join('')}</ul>` : ''}${missedList(all)}<a class="btn" href="#/today">Back to today</a>`;
+    ${weak.length ? `<h2>Units to revisit</h2><ul>${weak.map(w => `<li>${unitName(w.n)}: ${w.title}</li>`).join('')}</ul>` : ''}${missedList(all)}<a class="btn" href="#/today">Back to today</a>`;
     scrollTo(0, 0);
   };
   app.innerHTML = `${back('#/today', 'Today')}<h1>${m.title}</h1><p>${m.intro}</p>${last ? `<p>Your best score: <b>${last.best} of 100</b></p>` : ''}<button class="btn" id="start">Begin with reading</button>`;
@@ -374,7 +356,7 @@ function viewCards() {
       $('#hear').onclick = () => speak(c.es); if (c.dir === 'p' && Core.speechState() === 'ok') speak(c.es);
       const next = g => { const s = Core.schedule(S().cards[c.card], g, 0); return g ? (s.ivl === 1 ? '1 day' : s.ivl + ' days') : 'soon'; };
       $('#act').innerHTML = `<div class="grades">${['Again', 'Hard', 'Good', 'Easy'].map((t, g) => `<button data-g="${g}"><b>${t}</b><small>${next(g)}</small></button>`).join('')}</div>`;
-      const rate = g => { Core.stop(); Core.grade(c.card, g); n++; list.shift(); if (g === 0) list.splice(Math.min(4, list.length), 0, c); show(); };
+      const rate = g => { Core.stop(); record('cards'); Core.grade(c.card, g); n++; list.shift(); if (g === 0) list.splice(Math.min(4, list.length), 0, c); show(); };
       $$('[data-g]').forEach(b => b.onclick = () => rate(+b.dataset.g));
       keys = e => { if (/^[1-4]$/.test(e.key)) rate(+e.key - 1); };
     };
@@ -388,7 +370,7 @@ function viewCards() {
 function viewListen(id) {
   const l = lesson(id); if (!l) return go('#/lessons');
   const lines = l.dialogue.lines.map(x => ({ who: x[0], text: V(x[1]), en: V(x[2]), pitch: x[0] === 'A' ? 1.1 : 0.85 }));
-  app.innerHTML = `${back('#/today', 'Today')}<h1>Listening: ${l.dialogue.title}</h1><ol class="steps"><li>Listen twice without the text.</li><li>Show the Spanish and listen again.</li><li>Check the English only at the end.</li></ol>
+  app.innerHTML = `${back(`#/lesson/${id}`, l.title)}<h1>Listening: ${l.dialogue.title}</h1><ol class="steps"><li>Listen twice without the text.</li><li>Show the Spanish and listen again.</li><li>Check the English only at the end.</li></ol>
   <p><button class="btn" id="all">Play dialogue</button> <button class="btn quiet" id="stop">Stop</button></p><p><button class="btn quiet" id="es" aria-pressed="false">Show Spanish</button> <button class="btn quiet" id="en" aria-pressed="false">Show English</button></p>
   <ol class="talk hide-es hide-en">${lines.map((x, i) => `<li><b>${x.who}</b><div><button class="es" lang="es" data-line="${i}">${x.text}</button><span class="tr">${x.en}</span></div></li>`).join('')}</ol>
   <h2>Then keep listening</h2><p>Use the rest of your listening time on real audio. This link needs internet.</p><p><a href="${l.link[1]}" target="_blank" rel="noopener">${l.link[0]}</a></p><button class="btn" id="done">Mark listening done</button>`;
@@ -396,7 +378,7 @@ function viewListen(id) {
   $('#all').onclick = () => speak(lines, hi); $('#stop').onclick = () => { Core.stop(); hi(-1); };
   for (const k of ['es', 'en']) $('#' + k).onclick = e => { const off = talk.classList.toggle('hide-' + k); e.target.textContent = `${off ? 'Show' : 'Hide'} ${k === 'es' ? 'Spanish' : 'English'}`; e.target.setAttribute('aria-pressed', !off); };
   $$('[data-line]').forEach(b => b.onclick = () => speak(lines[+b.dataset.line]));
-  $('#done').onclick = () => { mark(id, 'listen'); go('#/today'); };
+  $('#done').onclick = () => { mark(id, 'listen'); go(`#/lesson/${id}`); };
 }
 
 /* ---- reading ---- */
@@ -407,7 +389,7 @@ const WORD = /[\p{L}]+(?:-[\p{L}]+)*/gu;
 function viewRead(id, day) {
   const r = READINGS[id]; if (!r) return go('#/readings');
   const l = day && lesson(day);
-  app.innerHTML = `${l ? back('#/today', 'Today') : back('#/readings', 'Readings')}<h1 lang="es">${r.title}</h1><p class="lead">${r.en}</p>${r.note ? `<p class="tip">${md(r.note)}</p>` : ''}${r.pre ? `<h2>Learn these first</h2><p class="muted">Tap to hear each word, then say it aloud.</p>${examples(r.pre)}` : ''}<p><button class="btn quiet" id="all">Listen to the text</button></p>
+  app.innerHTML = `${l ? back(`#/lesson/${day}`, l.title) : back('#/readings', 'Readings')}<h1 lang="es">${r.title}</h1><p class="lead">${r.en}</p>${r.note ? `<p class="tip">${md(r.note)}</p>` : ''}${r.pre ? `<h2>Learn these first</h2><p class="muted">Tap to hear each word, then say it aloud.</p>${examples(r.pre)}` : ''}<p><button class="btn quiet" id="all">Listen to the text</button></p>
   <div class="text" lang="es">${r.text.map((t, i) => `<p data-p="${i}">${t.replace(WORD, w => `<span role="button" tabindex="0" class="w" data-w="${esc(w.toLowerCase())}" data-p="${i}">${w}</span>`)}</p>`).join('')}</div><div id="word" class="word" aria-live="polite">Tap a word to see what it means.</div>
   <button class="btn" id="qs">Answer the questions</button>
   <p class="credit">By ${r.by}. From <a href="${r.url}" target="_blank" rel="noopener">${r.source}</a>. Licence: <a href="${r.lic[1]}" target="_blank" rel="noopener">${r.lic[0]}</a>. Pictures left out; text shown sentence by sentence.</p>`;
@@ -423,7 +405,7 @@ function viewRead(id, day) {
     back: back(`#/read/${id}${l ? '/' + day : ''}`, 'Back to the text'),
     done(res) {
       S().reads[id] = today(); if (l) mark(day, 'read'); Core.save();
-      app.innerHTML = `<h1>${res.filter(x => x.ok).length} of ${res.length} correct</h1><p>Try reading the text aloud once more. Rereading is where much of the learning happens.</p><a class="btn" href="#/${l ? 'today' : 'readings'}">Continue</a> <a class="btn quiet" href="#/read/${id}${l ? '/' + day : ''}">Read again</a>`;
+      app.innerHTML = `<h1>${res.filter(x => x.ok).length} of ${res.length} correct</h1><p>Try reading the text aloud once more. Rereading is where much of the learning happens.</p><a class="btn" href="#/${l ? 'lesson/' + day : 'readings'}">Continue</a> <a class="btn quiet" href="#/read/${id}${l ? '/' + day : ''}">Read again</a>`;
     }
   });
 }
@@ -469,16 +451,60 @@ function wirePractice(l) {
 }
 function viewPractice(id) {
   const l = lesson(id); if (!l) return go('#/lessons');
-  app.innerHTML = `${back('#/today', 'Today')}${practiceBody(l)}<button class="btn" id="done">Mark done</button>`;
+  app.innerHTML = `${back(`#/lesson/${id}`, l.title)}${practiceBody(l)}<button class="btn" id="done">Mark done</button>`;
   wirePractice(l);
-  $('#done').onclick = () => { mark(id, 'practice'); go('#/today'); };
+  $('#done').onclick = () => { mark(id, 'practice'); go(`#/lesson/${id}`); };
 }
 
-/* ---- more: progress, settings, backup ---- */
+/* ---- progress: calendar and list of finished parts ---- */
+const TASKS = { lesson: 'Lesson and drills', listen: 'Listening', read: 'Reading', practice: 'Speaking or writing' };
+const partsOf = l => l.first ? firstSteps(l).map(k => [k, FIRST[k][0], ((S().days[l.id] || {}).steps || {})[k]]) : Object.entries(TASKS).map(([k, t]) => [k, t, (S().days[l.id] || {})[k]]);
+/* Remembers what was done on which day, including repeats. */
+function record(what) { const w = S().work, d = today(); w[d] = w[d] || []; if (!w[d].includes(what)) w[d].push(what); }
+/* What was done on a day: recorded work, plus finish dates saved before the app kept that record. */
+function workOn(day) {
+  const noted = S().work[day] || [], out = [];
+  for (const l of COURSE.lessons) { const p = partsOf(l).filter(([k, , when]) => when === day || noted.includes(`${l.id}/${k}`)).map(x => x[1]); if (p.length) out.push([l, p]); }
+  return { lessons: out, cards: noted.includes('cards'), any: out.length > 0 || noted.length > 0 || !!S().log[day] };
+}
+const dayText = (n, o) => new Date(n * 864e5).toLocaleDateString('en-GB', { timeZone: 'UTC', ...o });
+function practisedDays() {
+  const days = new Set([...Object.keys(S().log), ...Object.keys(S().work)].map(Number).filter(Number.isFinite));
+  for (const l of COURSE.lessons) for (const [, , when] of partsOf(l)) if (Number.isFinite(when)) days.add(when);
+  return days;
+}
+function viewProgress() {
+  const now = today(), worked = practisedDays(), first = Math.min(now, ...worked), at = n => { const d = new Date(n * 864e5); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+  let month = at(now), picked = now;
+  const known = Object.values(S().cards).filter(c => c.ivl >= 21).length, done = COURSE.lessons.filter(l => (S().days[l.id] || {}).finished).length;
+  app.innerHTML = `<h1>Progress</h1><dl class="stats"><div><dt>Days you practised</dt><dd>${worked.size}</dd></div><div><dt>Lessons finished</dt><dd>${done}</dd></div><div><dt>Phrases met</dt><dd>${Core.items().length}</dd></div><div><dt>Well learned</dt><dd>${known}</dd></div></dl><p class="muted">“Well learned” means the next review is three or more weeks away.</p>
+  <h2>When you practised</h2><div id="cal"></div><div id="what" class="tip" aria-live="polite"></div>
+  <h2>What you’ve completed</h2>${COURSE.weeks.filter(w => w.n < 100 || COURSE.lessons.some(l => l.week === w.n && S().days[l.id])).map(w => {
+    const ls = COURSE.lessons.filter(l => l.week === w.n), n = ls.filter(Core.isDone).length;
+    return `<details class="week" ${current() && current().week === w.n ? 'open' : ''}><summary>${unitName(w.n)}: ${n} of ${ls.length} days</summary><progress max="${ls.length}" value="${n}" aria-label="Days done"></progress><ol class="parts">${ls.map(l => {
+      const d = S().days[l.id] || {}, skipped = !d.finished && d.tested;
+      return `<li><a href="#/lesson/${l.id}">Day ${l.day}: ${l.title}</a><small>${d.finished ? `Finished ${dayText(d.finished, { day: 'numeric', month: 'long' })}` : skipped ? 'Skipped' : partsOf(l).some(x => x[2]) ? 'Started' : 'Not started'}</small><ul>${partsOf(l).map(([, t, when]) => `<li class="${when ? 'yes' : ''}">${when ? '✓ ' : ''}${t}<span class="sr">${when ? ', done' : ', not done'}</span></li>`).join('')}</ul></li>`;
+    }).join('')}</ol></details>`;
+  }).join('')}`;
+  const what = () => {
+    const w = workOn(picked);
+    $('#what').innerHTML = `<b>${dayText(picked, { weekday: 'long', day: 'numeric', month: 'long' })}</b>${w.lessons.length || w.cards ? `<ul>${w.lessons.map(([l, p]) => `<li>${unitName(l.week)}, day ${l.day}: ${p.join(', ')}</li>`).join('')}${w.cards ? '<li>Flashcards</li>' : ''}</ul>` : `<p>${w.any ? 'You practised, but the details weren’t kept.' : picked === now ? 'Nothing yet today.' : 'No practice recorded.'}</p>`}`;
+  };
+  const cal = () => {
+    const y = Math.floor(month / 12), m = month % 12, start = Date.UTC(y, m, 1) / 864e5, len = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), pad = (new Date(start * 864e5).getUTCDay() + 6) % 7;
+    const total = [...worked].filter(d => at(d) === month).length;
+    $('#cal').innerHTML = `<div class="month"><button class="btn quiet" id="before" aria-label="Previous month" ${month <= at(first) ? 'disabled' : ''}>←</button><b>${dayText(start, { month: 'long', year: 'numeric' })}<small>${total} day${total === 1 ? '' : 's'} of practice</small></b><button class="btn quiet" id="after" aria-label="Next month" ${month >= at(now) ? 'disabled' : ''}>→</button></div>
+    <div class="cal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}${'<i></i>'.repeat(pad)}${Array.from({ length: len }, (_, i) => { const n = start + i, on = worked.has(n); return `<button data-day="${n}" class="${on ? 'on' : ''}${n === now ? ' now' : ''}" aria-pressed="${n === picked}" aria-label="${dayText(n, { day: 'numeric', month: 'long' })}${on ? ', practised' : ''}" ${n > now ? 'disabled' : ''}>${i + 1}</button>`; }).join('')}</div>`;
+    $('#before').onclick = () => { month--; cal(); }; $('#after').onclick = () => { month++; cal(); };
+    $$('[data-day]').forEach(b => b.onclick = () => { picked = +b.dataset.day; $$('[data-day]').forEach(x => x.setAttribute('aria-pressed', x === b)); what(); });
+  };
+  cal(); what();
+}
+
+/* ---- more: settings, backup ---- */
 function viewMore() {
-  const s = S().settings, vs = Core.voices(), st = Core.speechState(), days = Object.keys(S().log).length;
-  const known = Object.values(S().cards).filter(c => c.ivl >= 21).length;
-  app.innerHTML = `<h1>Progress</h1><dl class="stats"><div><dt>Course days done</dt><dd>${Core.doneCount()} <small>of ${COURSE.totalDays}</small></dd></div><div><dt>Cards started</dt><dd>${Object.keys(S().cards).length}</dd></div><div><dt>Well learned</dt><dd>${known}</dd></div><div><dt>Days you practised</dt><dd>${days}</dd></div></dl><p class="muted">“Well learned” means the next review is three or more weeks away.</p>
+  const s = S().settings, vs = Core.voices(), st = Core.speechState();
+  app.innerHTML = `<h1>More</h1><p>Looking for your calendar and finished lessons? See <a href="#/progress">Progress</a>.</p>
   <h2>About you</h2><p>The lessons use these in their examples.</p>${aboutForm()}
   <h2>Pace</h2><label for="minutes">Minutes a day</label><select id="minutes">${[30, 45, 60, 75, 90, 120, 150, 180].concat([30, 45, 60, 75, 90, 120, 150, 180].includes(s.minutes) ? [] : [s.minutes]).sort((a, b) => a - b).map(m => `<option ${m === s.minutes ? 'selected' : ''}>${m}</option>`).join('')}</select><p id="eta" class="muted"></p>
   <label for="newPerDay">New flashcards a day (up to)</label><input id="newPerDay" type="number" min="0" max="100" inputmode="numeric" value="${s.newPerDay}">
@@ -489,7 +515,7 @@ function viewMore() {
   ${st === 'none' ? '<p class="note">This browser has no Spanish voice yet.</p>' : ''}<details ${st === 'none' ? 'open' : ''}><summary>Add or improve a Spanish voice</summary><p><b>Windows:</b> open this app in Microsoft Edge while online, which usually offers Spanish voices with nothing to install. For offline use, go to Settings, Time &amp; language, Speech, Manage voices, Add voices, and choose Spanish.</p><p><b>Android:</b> search your phone’s Settings for “text-to-speech”. Open the settings of the speech engine, choose Install voice data, and download Spanish. Then reopen this app.</p></details>
   <h2>Move or back up your progress</h2><p>Progress lives only in this browser. Save a file here, then load it on your other device. Loading replaces that device’s progress; it doesn’t combine the two.</p><p><button class="btn" id="export">Save progress file</button> <button class="btn quiet" id="import">Load progress file</button><input type="file" id="file" accept=".json,application/json" hidden></p>
   <h2>Install</h2><p id="inst"></p><h2>About</h2><p>The lessons, dialogues, drills, and short daily texts were written with AI (Claude), so check with a teacher if something looks wrong. The texts under Read are by human authors, credited under each one.</p><p><button class="btn danger" id="reset">Erase all progress</button></p>`;
-  const eta = () => { const f = Core.finishDate(); $('#eta').textContent = `Expected finish: ${fmt(f.date)}, about ${Math.max(1, Math.round(f.days / 7))} weeks from now. This will move later as more weeks get the gentler pace.`; }; eta();
+  const eta = () => { const f = Core.finishDate(); $('#eta').textContent = `Expected finish: ${fmt(f.date)}, about ${Math.max(1, Math.round(f.days / 7))} weeks from now. One short day takes about 25 to 30 minutes.`; }; eta();
   wireAbout(() => toast('Saved.'));
   $('#minutes').onchange = e => { s.minutes = +e.target.value; Core.save(); eta(); };
   $('#newPerDay').onchange = e => { s.newPerDay = Math.min(100, Math.max(0, Math.round(+e.target.value) || 0)); e.target.value = s.newPerDay; Core.save(); };
@@ -526,7 +552,7 @@ function go(h) { if (location.hash === h) route(); else location.hash = h; }
 function route() {
   Core.stop(); keys = null; if (cleanup) { cleanup(); cleanup = null; }
   const [v, a, b] = location.hash.replace(/^#\//, '').split('/');
-  const views = { today: viewToday, day: viewDay, lessons: viewLessons, lesson: viewLesson, drill: viewDrill, check: x => viewCheck(+x), mock: x => viewMock(+x), cards: viewCards, listen: viewListen, readings: viewReadings, read: viewRead, practice: viewPractice, more: viewMore };
+  const views = { today: viewToday, day: viewDay, lessons: viewLessons, lesson: viewLesson, drill: viewDrill, check: x => viewCheck(+x), mock: x => viewMock(+x), cards: viewCards, listen: viewListen, readings: viewReadings, read: viewRead, practice: viewPractice, progress: viewProgress, more: viewMore };
   const f = ['drill', 'listen', 'practice'].includes(v) && lesson(a);
   if (f && f.first) viewLesson(a); else (views[v] || viewToday)(a, b);
   const tab = { day: 'today', lesson: 'lessons', drill: 'lessons', check: 'lessons', mock: 'lessons', read: 'readings' }[v] || (views[v] ? v : 'today');

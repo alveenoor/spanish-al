@@ -1,8 +1,8 @@
 /* Storage, scheduling, answer checking and speech. No page rendering here. */
 const Core = (() => {
   const KEY = 'spanish-a1';
-  const HOURS = 112; /* weeks 2-17; First steps and week 1 are short days, counted one a day */
-  const fresh = () => ({ v: 1, settings: { minutes: 60, variant: 'es', rate: 0.85, newPerDay: 18, voice: '', name: '', place: '', placeEn: '', asked: false }, days: {}, cards: {}, custom: [], writing: {}, checks: {}, misses: {}, newLog: { day: 0, n: 0 }, log: {}, reads: {}, saved: 0 });
+  const DAY_MINUTES = 30; /* one short day, rounded up */
+  const fresh = () => ({ v: 1, settings: { minutes: 60, variant: 'es', rate: 0.85, newPerDay: 18, voice: '', name: '', place: '', placeEn: '', asked: false }, days: {}, cards: {}, custom: [], writing: {}, checks: {}, misses: {}, newLog: { day: 0, n: 0 }, log: {}, work: {}, reads: {}, saved: 0 });
   let storageOk = true;
 
   const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -14,6 +14,7 @@ const Core = (() => {
     const s = fresh();
     for (const k of ['days', 'writing', 'checks', 'misses', 'log', 'reads']) if (isObj(raw[k])) s[k] = raw[k];
     for (const [id, c] of Object.entries(raw.cards)) if (isObj(c) && [c.due, c.ivl, c.ease].every(Number.isFinite)) s.cards[id] = c;
+    if (isObj(raw.work)) for (const [d, w] of Object.entries(raw.work)) if (Array.isArray(w)) s.work[d] = w.filter(x => typeof x === 'string');
     if (Array.isArray(raw.custom)) s.custom = raw.custom.filter(c => isObj(c) && ['id', 'es', 'en'].every(k => typeof c[k] === 'string'));
     if (isObj(raw.newLog) && Number.isFinite(raw.newLog.day) && Number.isFinite(raw.newLog.n)) s.newLog = raw.newLog;
     const r = isObj(raw.settings) ? raw.settings : {}, num = (k, lo, hi) => { if (Number.isFinite(r[k])) s.settings[k] = Math.min(hi, Math.max(lo, r[k])); };
@@ -99,10 +100,9 @@ const Core = (() => {
 
   /* ---- pace ---- */
   const isDone = l => !!(S.days[l.id] && (S.days[l.id].finished || S.days[l.id].tested));
-  const doneCount = () => COURSE.lessons.filter(l => l.week && isDone(l)).length; /* First steps (week 0) comes on top of the course days */
+  const doneCount = () => COURSE.lessons.filter(l => l.first && isDone(l)).length; /* short days only, of COURSE.totalDays */
   function finishDate(from = new Date()) {
-    const long = COURSE.lessons.filter(l => !l.first && isDone(l)).length, short = COURSE.lessons.filter(l => l.first && !isDone(l)).length;
-    const days = Math.ceil(HOURS * (1 - long / HOURS) * 60 / S.settings.minutes) + short;
+    const days = Math.ceil((COURSE.totalDays - doneCount()) * DAY_MINUTES / S.settings.minutes);
     const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + days);
     return { days, date: d };
   }
