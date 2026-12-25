@@ -27,6 +27,7 @@ function mark(id, task) {
   if (['lesson', 'listen', 'read', 'practice'].every(k => d[k])) d.finished = d.finished || today();
   if (!Core.save()) toast('Your progress couldn’t be saved: this browser’s storage is full or blocked.', 8000);
 }
+const testHref = n => COURSE.mocks[n] ? `#/mock/${n}` : `#/check/${n}`, testName = n => COURSE.mocks[n] ? 'mock test' : 'checkpoint';
 const current = () => COURSE.lessons.find(l => !Core.isDone(l));
 const fmt = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -37,8 +38,8 @@ function viewToday() {
   const warn = q.due.length + q.waiting > 60 ? `<p class="note">You have ${q.due.length + q.waiting} cards to review or learn. Work through some before starting more lessons, or they’ll pile up.</p>` : '';
   const store = Core.storageOk ? '' : '<p class="note">This browser is blocking storage, so progress won’t be kept. Leave private browsing or allow site data.</p>';
   if (!l) {
-    app.innerHTML = `<header class="hero"><p>Week 1</p><h1>Week 1 is finished</h1><p>Weeks 2-9 come in the next version. Keep your flashcards going until then.</p></header>${store}
-    <a class="btn" href="#/cards">Review cards (${q.all.length})</a> <a class="btn quiet" href="#/check/1">Week 1 checkpoint</a>${pace}`;
+    app.innerHTML = `<header class="hero"><p>Up to date</p><h1>Week ${COURSE.weeks.at(-1).n} is finished</h1><p>You’ve done every week in this version. Keep your flashcards going until the next one.</p></header>${store}
+    <a class="btn" href="#/cards">Review cards (${q.all.length})</a>${pace}`;
     return;
   }
   const d = S().days[l.id] || {};
@@ -54,7 +55,7 @@ function viewToday() {
   ${row(`#/read/${l.reading}/${l.id}`, 'Reading', `<span lang="es">${READINGS[l.reading].title}</span>`, t(10), d.read)}
   ${row(`#/practice/${l.id}`, l.practice.t === 'write' || l.practice.t === 'form' ? 'Writing' : 'Speaking', l.practice.title, t(10), d.practice)}</ol>
   <p><button class="btn quiet" id="skip">Finish this day and move on</button></p>
-  ${l.day === 7 ? '<p><a class="btn" href="#/check/1">Take the week 1 checkpoint</a></p>' : '<p>Know this already? <a href="#/check/1">Take the checkpoint</a> to skip the week.</p>'}${pace}`;
+  ${l.day === 7 ? `<p><a class="btn" href="${testHref(l.week)}">Take the week ${l.week} ${testName(l.week)}</a></p>` : COURSE.checks[l.week] ? `<p>Know this already? <a href="#/check/${l.week}">Take the checkpoint</a> to skip the week.</p>` : ''}${pace}`;
   $('#skip').onclick = () => {
     if (!d.lesson && !confirm('You haven’t finished this day’s lesson, so its flashcards will stay locked. Move on anyway?')) return;
     (S().days[l.id] = S().days[l.id] || {}).finished = today(); Core.save(); route();
@@ -63,11 +64,12 @@ function viewToday() {
 
 /* ---- lessons ---- */
 function viewLessons() {
-  app.innerHTML = COURSE.weeks.map(w => `<h1>Week ${w.n}: ${w.title}</h1><p>${w.can}</p><ol class="tasks">${COURSE.lessons.filter(l => l.week === w.n).map(l => {
+  const open = (current() || COURSE.lessons.at(-1)).week;
+  app.innerHTML = '<h1>Lessons</h1>' + COURSE.weeks.map(w => `<details class="week" ${w.n === open ? 'open' : ''}><summary>Week ${w.n}: ${w.title}</summary><p>${w.can}</p><ol class="tasks">${COURSE.lessons.filter(l => l.week === w.n).map(l => {
     const d = S().days[l.id] || {}, done = Core.isDone(l);
     return `<li class="${done ? 'done' : ''}"><a href="#/lesson/${l.id}"><span class="tick" aria-hidden="true">${done ? '✓' : ''}</span><span><b>Day ${l.day}: ${l.title}</b><small>${l.can}</small></span><span class="min">${d.tested ? 'Tested out' : Number.isFinite(d.score) ? d.score + '%' : ''}</span></a></li>`;
-  }).join('')}</ol><p><a class="btn quiet" href="#/check/${w.n}">Week ${w.n} checkpoint</a></p>`).join('') +
-  `<h2>The full plan</h2><div class="wide"><table><thead><tr><th>Weeks</th><th>Focus</th></tr></thead><tbody>${COURSE.plan.map(p => `<tr><td>${p[0]}</td><td>${p[1]}</td></tr>`).join('')}</tbody></table></div><p class="muted">This version contains week 1.</p>`;
+  }).join('')}</ol><p><a class="btn quiet" href="${testHref(w.n)}">Week ${w.n} ${testName(w.n)}</a></p></details>`).join('') +
+  `<h2>The full plan</h2><div class="wide"><table><thead><tr><th>Weeks</th><th>Focus</th></tr></thead><tbody>${COURSE.plan.map(p => `<tr><td>${p[0]}</td><td>${p[1]}</td></tr>`).join('')}</tbody></table></div><p class="muted">This version contains week${COURSE.weeks.length > 1 ? `s 1-${COURSE.weeks.at(-1).n}` : ' 1'}.</p>`;
 }
 function viewLesson(id) {
   const l = lesson(id); if (!l) return go('#/lessons');
@@ -80,7 +82,7 @@ const forVariant = list => list.filter(d => !d.only || d.only === S().settings.v
 function drillSet(l) {
   const own = x => forVariant(x.drills).map(d => ({ ...d, id: `${x.id}#${x.drills.indexOf(d)}`, d: x.id }));
   if (l.drills !== 'mix') return own(l);
-  const pool = COURSE.lessons.filter(x => x.week === l.week && x.drills !== 'mix').flatMap(own);
+  const pool = COURSE.lessons.filter(x => (l.mixWeeks || [l.week]).includes(x.week) && x.drills !== 'mix').flatMap(own);
   const missed = Core.shuffle(pool.filter(d => S().misses[d.id])), rest = Core.shuffle(pool.filter(d => !S().misses[d.id]));
   return missed.concat(rest).slice(0, 14);
 }
@@ -96,6 +98,7 @@ function viewDrill(id) {
     }
   });
 }
+const audioOf = d => Array.isArray(d.say) ? d.say.map((x, i) => ({ text: V(x), pitch: i % 2 ? 0.85 : 1.1 })) : [{ text: V(d.say) }];
 const answerOf = d => plain(d.o ? d.o[0][0] : d.a ? (Array.isArray(d.a) ? d.a[0] : d.a) : d.say);
 const missedList = res => { const m = res.filter(r => !r.ok); return m.length ? `<h2>Worth another look</h2><ul class="ex">${m.map(r => `<li><span>${mdq(r.d.q)}</span><b lang="es">${esc(answerOf(r.d))}</b></li>`).join('')}</ul>` : '<p class="good">No mistakes.</p>'; };
 
@@ -106,9 +109,9 @@ function quiz(list, opt) {
     if (i >= list.length) { keys = null; return opt.done(res); }
     const d = list[i], audio = d.t === 'listen' || d.t === 'dict';
     let answered = false;
-    app.innerHTML = `${opt.back}<progress max="${list.length}" value="${i}" aria-label="Progress"></progress><p class="muted">Question ${i + 1} of ${list.length}</p><h1 class="q">${mdq(d.q)}</h1>
+    app.innerHTML = `${opt.back}<progress max="${list.length}" value="${i}" aria-label="Progress"></progress><p class="muted">Question ${i + 1} of ${list.length}</p>${d.text ? `<div class="passage" lang="es">${V(d.text)}</div>` : ''}<h1 class="q">${mdq(d.q)}</h1>
     ${audio ? '<p><button class="btn" id="play">Play</button> <button class="btn quiet" id="slow">Slower</button></p>' : ''}<div id="ans"></div><div id="fb" aria-live="polite"></div>`;
-    if (audio) { $('#play').onclick = () => speak(V(d.say)); $('#slow').onclick = () => speak({ text: V(d.say), rate: 0.55 }); if (Core.speechState() !== 'none') speak(V(d.say)); }
+    if (audio) { $('#play').onclick = () => speak(audioOf(d)); $('#slow').onclick = () => speak(audioOf(d).map(x => ({ ...x, rate: 0.55 }))); if (Core.speechState() !== 'none') speak(audioOf(d)); }
     const box = $('#ans');
     const finish = (ok, html) => {
       if (answered) return; answered = true;
@@ -175,6 +178,36 @@ function viewCheck(n) {
       <h2>Now speak</h2><p>The app can’t grade speaking, so do this part honestly: introduce yourself for 30 seconds without notes.</p><a class="btn" href="#/practice/w${n}d7">Open the speaking task</a> <a class="btn quiet" href="#/today">Back to today</a>`;
     }
   });
+}
+
+/* ---- mock test: the app marks reading and listening, the learner marks writing and speaking ---- */
+function viewMock(n) {
+  const m = COURSE.mocks[n]; if (!m) return go('#/lessons');
+  const last = S().checks['mock' + n], P = { reading: 0, listening: 0, writing: 0, speaking: 0 }, exit = back('#/today', 'Leave the test'), all = [];
+  const auto = (key, title, info, next) => {
+    app.innerHTML = `${exit}<h1>${title}</h1><p>${info}</p><button class="btn" id="start">Start</button>`;
+    scrollTo(0, 0);
+    $('#start').onclick = () => quiz(m[key], { back: exit, done(res) { all.push(...res); P[key] = Math.round(res.filter(r => r.ok).length / res.length * 25); next(); } });
+  };
+  const self = (key, title, next) => {
+    const t = m[key];
+    app.innerHTML = `${exit}<h1>${title}</h1>${t.tasks.map((x, i) => `<section><h2>Task ${i + 1}</h2><p>${md(x.do)}</p>${key === 'writing' ? `<label for="m${i}">Your text</label><textarea id="m${i}" rows="5" lang="es" spellcheck="false"></textarea>` : ''}<details><summary>Show an example answer</summary><p lang="es" class="pre">${V(x.model)}</p></details></section>`).join('')}${key === 'speaking' ? recorder() : ''}
+    <fieldset class="self"><legend>Mark yourself honestly: 5 points each</legend>${t.marks.map((c, i) => `<label><input type="checkbox" id="k${i}"> <span>${mdq(c)}</span></label>`).join('')}</fieldset><button class="btn" id="next">Continue</button>`;
+    if (key === 'speaking') wireRecorder();
+    scrollTo(0, 0);
+    $('#next').onclick = () => { P[key] = $$('.self input').filter(x => x.checked).length * 5; if (cleanup) { cleanup(); cleanup = null; } next(); };
+  };
+  const finish = () => {
+    const g1 = P.reading + P.writing, g2 = P.listening + P.speaking, pass = g1 >= 30 && g2 >= 30, total = g1 + g2;
+    S().checks['mock' + n] = { best: Math.max(total, last ? last.best : 0), day: today() }; Core.save();
+    const weak = [...new Set(all.filter(r => !r.ok && r.d.w).map(r => r.d.w))].sort((a, b) => a - b).map(w => COURSE.weeks.find(x => x.n === w)).filter(Boolean);
+    app.innerHTML = `<header class="hero"><p>Mock test</p><h1>${total} of 100: ${pass ? 'passed' : 'not there yet'}</h1><p>You need 30 of 50 in each pair of skills.</p></header>
+    <table><thead><tr><th>Paper</th><th>Points</th></tr></thead><tbody>${Object.entries(P).map(([k, v]) => `<tr><td>${k[0].toUpperCase() + k.slice(1)}${k === 'writing' || k === 'speaking' ? ' (your own marks)' : ''}</td><td>${v} of 25</td></tr>`).join('')}<tr><td><b>Reading + writing</b></td><td><b>${g1} of 50</b></td></tr><tr><td><b>Listening + speaking</b></td><td><b>${g2} of 50</b></td></tr></tbody></table>
+    ${weak.length ? `<h2>Weeks to revisit</h2><ul>${weak.map(w => `<li>Week ${w.n}: ${w.title}</li>`).join('')}</ul>` : ''}${missedList(all)}<a class="btn" href="#/today">Back to today</a>`;
+    scrollTo(0, 0);
+  };
+  app.innerHTML = `${back('#/today', 'Today')}<h1>${m.title}</h1><p>${m.intro}</p>${last ? `<p>Your best score: <b>${last.best} of 100</b></p>` : ''}<button class="btn" id="start">Begin with reading</button>`;
+  $('#start').onclick = () => auto('reading', 'Reading', 'Read each text, then choose the answer.', () => auto('listening', 'Listening', 'You can replay each recording. Try to need no more than two plays.', () => self('writing', 'Writing', () => self('speaking', 'Speaking', finish))));
 }
 
 /* ---- flashcards ---- */
@@ -277,9 +310,9 @@ function viewPractice(id) {
   let body = '';
   if (p.t === 'speak') body = `<ul class="ex">${p.lines.map(x => `<li>${md('*' + x + '*')}</li>`).join('')}</ul>${recorder()}`;
   if (p.t === 'role') body = `<ol class="role">${p.turns.map((x, i) => `<li><button class="btn quiet" data-ask="${i}">Play line ${i + 1}</button><details><summary>See the line and an example answer</summary><p lang="es">${V(x[0])}</p><p>${md('*' + x[1] + '*')}</p></details></li>`).join('')}</ol>${recorder()}`;
-  if (p.t === 'form') body = p.fields.map((f, i) => `<label for="f${i}" lang="es">${f}</label><input id="f${i}" data-f="${i}" autocomplete="off" spellcheck="false">`).join('') + `<p>${p.extra}</p>`;
+  if (p.t === 'form') body = p.fields.map((f, i) => `<label for="f${i}" lang="es">${f}</label><input id="f${i}" data-f="${i}" autocomplete="off" spellcheck="false">`).join('') + `<p>${mdq(p.extra)}</p>`;
   if (p.t === 'write' || p.t === 'form') body += `<label for="w">Your text</label><textarea id="w" rows="5" lang="es" spellcheck="false" autocapitalize="sentences"></textarea>${accents}<details><summary>Show an example answer</summary><p lang="es" class="pre">${V(p.model)}</p></details>`;
-  app.innerHTML = `${back('#/today', 'Today')}<h1>${p.title}</h1><p>${p.intro}</p>${body}${checks(p.check, 'c')}<button class="btn" id="done">Mark done</button>`;
+  app.innerHTML = `${back('#/today', 'Today')}<h1>${p.title}</h1><p>${mdq(p.intro)}</p>${body}${checks(p.check, 'c')}<button class="btn" id="done">Mark done</button>`;
   $$('[data-ask]').forEach(b => b.onclick = () => speak(V(p.turns[+b.dataset.ask][0])));
   const keep = () => { const o = {}; if ($('#w')) o.w = $('#w').value; $$('[data-f]').forEach(f => o['f' + f.dataset.f] = f.value); S().writing[id] = o; Core.save(); };
   if ($('#w')) { $('#w').value = val('w'); $('#w').oninput = keep; }
@@ -338,9 +371,9 @@ function go(h) { if (location.hash === h) route(); else location.hash = h; }
 function route() {
   Core.stop(); keys = null; if (cleanup) { cleanup(); cleanup = null; }
   const [v, a, b] = location.hash.replace(/^#\//, '').split('/');
-  const views = { today: viewToday, lessons: viewLessons, lesson: viewLesson, drill: viewDrill, check: x => viewCheck(+x), cards: viewCards, listen: viewListen, readings: viewReadings, read: viewRead, practice: viewPractice, more: viewMore };
+  const views = { today: viewToday, lessons: viewLessons, lesson: viewLesson, drill: viewDrill, check: x => viewCheck(+x), mock: x => viewMock(+x), cards: viewCards, listen: viewListen, readings: viewReadings, read: viewRead, practice: viewPractice, more: viewMore };
   (views[v] || viewToday)(a, b);
-  const tab = { lesson: 'lessons', drill: 'lessons', check: 'lessons', read: 'readings' }[v] || (views[v] ? v : 'today');
+  const tab = { lesson: 'lessons', drill: 'lessons', check: 'lessons', mock: 'lessons', read: 'readings' }[v] || (views[v] ? v : 'today');
   $$('#nav a').forEach(x => x.getAttribute('href') === '#/' + tab ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
   scrollTo(0, 0);
 }

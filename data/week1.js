@@ -2,7 +2,7 @@
    Markup: *hola* = tappable Spanish audio, **x** = bold, [[Spain||Latin America]] = variant text.
    Multiple choice: the first option is the correct one (the app shuffles them).
    only:'es' / only:'la' = shown for that variant only. */
-window.COURSE = window.COURSE || { weeks: [], lessons: [], checks: {} };
+window.COURSE = window.COURSE || { weeks: [], lessons: [], checks: {}, mocks: {} };
 COURSE.totalDays = 119;
 COURSE.plan = [
   ['1-2', 'Sounds, greetings, ser, gender, numbers'], ['3-4', 'Regular verbs, tener, family, descriptions'],
